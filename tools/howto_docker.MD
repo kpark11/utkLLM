@@ -1771,3 +1771,79 @@ docker-compose exec service bash      # Execute command
 ---
 
 This comprehensive guide covers the essential Docker commands and concepts you'll need for containerizing applications, managing containers, and deploying multi-container applications. Start with the basics and gradually work your way up to more complex scenarios. Practice with real projects to solidify your understanding!
+
+---
+
+## Podman: Docker Alternative and Compatibility
+
+Podman is an open-source container engine that is compatible with Docker images and commands. It offers a daemonless architecture and rootless container support, making it a popular alternative to Docker, especially for development and security-focused environments.
+
+### Podman vs Docker
+
+| Feature            | Docker                        | Podman                          |
+|--------------------|------------------------------|----------------------------------|
+| Daemon             | Requires background daemon    | Daemonless (no central daemon)   |
+| Rootless Support   | Limited (via Docker Desktop)  | Native rootless containers       |
+| CLI Compatibility  | `docker` CLI                  | `podman` CLI (Docker-compatible) |
+| Compose Support    | Docker Compose                | Podman Compose (compatible)      |
+| Image Format       | OCI/Docker images             | OCI/Docker images                |
+| API                | Docker REST API               | Docker-compatible REST API (optional) |
+
+### Running Docker Images with Podman
+
+Podman can run Docker images directly, as both use the OCI image format.
+
+```bash
+# Pull a Docker image using Podman
+podman pull nginx
+
+# Run a container (same syntax as Docker)
+podman run -d --name web-server -p 8080:80 nginx
+
+# List running containers
+podman ps
+
+# View logs
+podman logs web-server
+
+# Remove container
+podman rm -f web-server
+```
+
+### Podman CLI Compatibility
+
+You can alias `docker` to `podman` for most commands:
+
+```bash
+alias docker=podman
+```
+
+This allows you to use existing Docker commands and scripts with Podman.
+
+### Podman Compose
+
+Podman supports Docker Compose files via [podman-compose](https://github.com/containers/podman-compose):
+
+```bash
+# Install podman-compose (Python package)
+pip install podman-compose
+
+# Use docker-compose.yml as usual
+podman-compose up
+```
+
+### Rootless Containers
+
+Podman allows running containers as a non-root user by default, improving security:
+
+```bash
+# Run container as your user (no sudo needed)
+podman run -it alpine sh
+```
+
+### Further Reading
+
+- [Podman Official Documentation](https://podman.io/)
+- [Podman vs Docker](https://docs.podman.io/en/latest/markdown/podman-vs-docker.html)
+- [Podman Compose](https://github.com/containers/podman-compose)
+
