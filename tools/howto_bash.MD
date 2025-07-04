@@ -512,7 +512,41 @@ id
 # Output: uid=1000(user) gid=1000(user) groups=1000(user),27(sudo)
 ```
 
-### 3. `uname` - System Information
+### 3. `passwd` - Change Password
+
+```bash
+# Change your own password
+passwd
+
+# Change another user's password (requires sudo)
+sudo passwd username
+
+# Change password with specific options
+passwd -d username    # Delete password (make account passwordless)
+passwd -l username    # Lock user account
+passwd -u username    # Unlock user account
+passwd -e username    # Expire password (force change on next login)
+
+# Check password status
+passwd -S username    # Show password status
+```
+
+**Example interaction:**
+```bash
+$ passwd
+Current password: [enter current password]
+New password: [enter new password]
+Retype new password: [confirm new password]
+passwd: password updated successfully
+```
+
+**Security tips:**
+- Use strong passwords with mix of letters, numbers, and symbols
+- Avoid common words or personal information
+- Consider using a password manager
+- Regular password changes for sensitive accounts
+
+### 4. `uname` - System Information
 
 ```bash
 # System name
@@ -528,7 +562,7 @@ uname -r
 uname -m
 ```
 
-### 4. `df` - Disk Space Usage
+### 5. `df` - Disk Space Usage
 
 ```bash
 # Show disk usage
@@ -541,7 +575,7 @@ df -h
 df -h /
 ```
 
-### 5. `du` - Directory Space Usage
+### 6. `du` - Directory Space Usage
 
 ```bash
 # Current directory size
@@ -557,7 +591,7 @@ du -sh /path/to/directory
 du -h | sort -hr | head -10
 ```
 
-### 6. `free` - Memory Usage
+### 7. `free` - Memory Usage
 
 ```bash
 # Memory usage
@@ -567,14 +601,14 @@ free
 free -h
 ```
 
-### 7. `uptime` - System Uptime
+### 8. `uptime` - System Uptime
 
 ```bash
 uptime
 # Output: 10:30AM up 5 days, 2:15, 3 users, load average: 0.1, 0.2, 0.1
 ```
 
-### 8. `date` - Current Date and Time
+### 9. `date` - Current Date and Time
 
 ```bash
 # Current date and time
