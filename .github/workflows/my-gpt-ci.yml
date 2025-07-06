@@ -1,14 +1,22 @@
-name: CI/CD Pipeline
+name: My-GPT CI/CD Pipeline
 
 on:
   push:
     branches: [ main, develop ]
+    paths:
+      - 'examples/my-gpt/**'
+      - '.github/workflows/my-gpt-ci.yml'
   pull_request:
     branches: [ main ]
+    paths:
+      - 'examples/my-gpt/**'
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: examples/my-gpt
     
     steps:
     - name: Checkout code
@@ -42,6 +50,9 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
+    defaults:
+      run:
+        working-directory: examples/my-gpt
     
     steps:
     - name: Checkout code
