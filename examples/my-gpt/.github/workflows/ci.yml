@@ -1,0 +1,75 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+    
+    - name: Create test environment file
+      run: |
+        cp .env.example .env
+        echo "LOG_LEVEL=DEBUG" >> .env
+    
+    - name: Run backend tests
+      run: |
+        docker compose -f docker-compose.test.yml up --build backend-test --abort-on-container-exit
+        docker compose -f docker-compose.test.yml down
+    
+    - name: Run frontend tests
+      run: |
+        docker compose -f docker-compose.test.yml up --build frontend-test --abort-on-container-exit
+        docker compose -f docker-compose.test.yml down
+    
+    - name: Clean up
+      if: always()
+      run: |
+        docker compose -f docker-compose.test.yml down -v || true
+        docker system prune -f || true
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+    
+    - name: Build backend image
+      run: |
+        docker build -t my-gpt-backend:latest ./backend --target production
+    
+    - name: Build frontend image
+      run: |
+        docker build -t my-gpt-frontend:latest ./frontend --target production
+    
+    - name: Test production builds
+      run: |
+        # Test that the images can start successfully
+        docker run -d --name test-backend -p 8001:8000 my-gpt-backend:latest
+        docker run -d --name test-frontend -p 3001:3000 my-gpt-frontend:latest
+        
+        # Wait a bit for services to start
+        sleep 10
+        
+        # Basic smoke test
+        curl -f http://localhost:8001/health || exit 1
+        
+        # Cleanup
+        docker stop test-backend test-frontend
+        docker rm test-backend test-frontend

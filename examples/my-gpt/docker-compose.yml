@@ -1,16 +1,18 @@
-version: '3.8'
+# version: '3.8'
 
 services:
   backend:
     build: 
       context: ./backend
       dockerfile: Dockerfile
+      target: production
     container_name: my-gpt-backend
     ports:
       - "8000:8000"
     environment:
       - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://viridian.ise.utk.edu:11434}
       - LLM_MODEL=${LLM_MODEL:-llama3}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
     volumes:
       - ./backend:/app
     depends_on:
@@ -22,6 +24,7 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      target: production
     container_name: my-gpt-frontend
     ports:
       - "3000:3000"
@@ -32,6 +35,36 @@ services:
       - /app/node_modules
     networks:
       - my-gpt-network
+
+  # Test services
+  backend-test:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: test
+    container_name: my-gpt-backend-test
+    environment:
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://viridian.ise.utk.edu:11434}
+      - LLM_MODEL=${LLM_MODEL:-llama3}
+      - LOG_LEVEL=DEBUG
+    volumes:
+      - ./backend:/app
+    profiles:
+      - test
+    command: python -m pytest test_backend.py -v --tb=short
+
+  frontend-test:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: test
+    container_name: my-gpt-frontend-test
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    profiles:
+      - test
+    command: npm run test -- --coverage --watchAll=false
 
 networks:
   my-gpt-network:

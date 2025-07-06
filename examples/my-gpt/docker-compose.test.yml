@@ -1,0 +1,32 @@
+# Docker compose file for running tests
+# version: '3.8'
+
+services:
+  backend-test:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: test
+    container_name: my-gpt-backend-test
+    environment:
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://viridian.ise.utk.edu:11434}
+      - LLM_MODEL=${LLM_MODEL:-llama3}
+      - LOG_LEVEL=DEBUG
+    volumes:
+      - ./backend:/app
+    command: python -m pytest test_backend.py -v --tb=short --color=yes
+
+  frontend-test:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: test
+    container_name: my-gpt-frontend-test
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    command: npm run test -- --coverage --watchAll=false --verbose
+
+networks:
+  my-gpt-network:
+    driver: bridge

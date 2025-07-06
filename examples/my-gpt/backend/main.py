@@ -3,13 +3,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from typing import Optional
-import logging
 import json
+from logger_config import logger
 from ollama_service import ollama_service
 
 # Configure logging
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
+app_logger = logger.getChild('main')
 
 app = FastAPI(
     title="My GPT Backend",
@@ -51,27 +50,33 @@ async def root():
 @app.get("/health", response_model=HealthResponse)
 async def health_check():
     """Health check endpoint"""
+    app_logger.info("Health check requested")
     service_healthy = ollama_service.health_check()
-    return HealthResponse(
+    
+    response = HealthResponse(
         status="healthy" if service_healthy else "unhealthy",
         service_healthy=service_healthy,
         model=ollama_service.LLM_MODEL,
         base_url=ollama_service.OLLAMA_BASE_URL
     )
+    
+    app_logger.info(f"Health check result: {response.status}")
+    return response
 
 @app.post("/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest):
     """Chat endpoint - send message to Ollama and get response"""
     try:
-        logger.info(f"Received chat request: {request.message[:50]}...")
+        app_logger.info(f"Received chat request from conversation {request.conversation_id}: {request.message[:50]}...")
         
         # Invoke the LLM
         result = ollama_service.invoke_llm(request.message)
         
         if result["error"]:
+            app_logger.error(f"LLM error: {result['error']}")
             raise HTTPException(status_code=500, detail=result["error"])
         
-        logger.info(f"LLM response received: {result['content'][:50]}...")
+        app_logger.info(f"LLM response generated: {len(result['content'])} characters")
         
         return ChatResponse(
             response=result["content"],
@@ -83,20 +88,24 @@ async def chat(request: ChatRequest):
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error in chat endpoint: {str(e)}")
+        app_logger.error(f"Error in chat endpoint: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
 
 @app.post("/chat/stream")
 async def chat_stream(request: ChatRequest):
     """Streaming chat endpoint - send message to Ollama and get streaming response"""
     try:
-        logger.info(f"Received streaming chat request: {request.message[:50]}...")
+        app_logger.info(f"Received streaming chat request from conversation {request.conversation_id}: {request.message[:50]}...")
         
         async def generate():
             try:
+                chunk_count = 0
                 # Stream the response from Ollama
                 for chunk in ollama_service.stream_llm(request.message):
+                    chunk_count += 1
+                    
                     if chunk["error"]:
+                        app_logger.error(f"Streaming error: {chunk['error']}")
                         yield f"data: {json.dumps({'error': chunk['error']})}\n\n"
                         break
                     
@@ -104,10 +113,11 @@ async def chat_stream(request: ChatRequest):
                         yield f"data: {json.dumps({'content': chunk['content'], 'metadata': chunk.get('metadata')})}\n\n"
                 
                 # Send completion signal
+                app_logger.info(f"Streaming completed: {chunk_count} chunks sent")
                 yield f"data: {json.dumps({'done': True})}\n\n"
                 
             except Exception as e:
-                logger.error(f"Error in streaming generation: {str(e)}")
+                app_logger.error(f"Error in streaming generation: {str(e)}", exc_info=True)
                 yield f"data: {json.dumps({'error': f'Streaming error: {str(e)}'})}\n\n"
         
         return StreamingResponse(
@@ -122,12 +132,13 @@ async def chat_stream(request: ChatRequest):
         )
     
     except Exception as e:
-        logger.error(f"Error in chat stream endpoint: {str(e)}")
+        app_logger.error(f"Error in chat stream endpoint: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
 
 @app.get("/models")
 async def get_models():
     """Get available models"""
+    app_logger.info("Models info requested")
     return {
         "current_model": ollama_service.LLM_MODEL,
         "base_url": ollama_service.OLLAMA_BASE_URL

@@ -2,6 +2,10 @@ import os
 from langchain_ollama import ChatOllama
 from langchain_core.prompts import ChatPromptTemplate
 import requests
+from logger_config import logger
+
+# Get service-specific logger
+service_logger = logger.getChild('ollama_service')
 
 # Environment variables for endpoint and model
 OLLAMA_BASE_URL = os.getenv('OLLAMA_BASE_URL', 'http://viridian.ise.utk.edu:11434')  # Base URL
@@ -17,19 +21,21 @@ class OllamaService:
     def initialize_llm(self):
         """Initialize the LLM model"""
         try:
+            service_logger.info(f"Initializing LLM with model: {LLM_MODEL} at {OLLAMA_BASE_URL}")
             self.llm = ChatOllama(
                 temperature=0,
                 model=LLM_MODEL,
                 base_url=OLLAMA_BASE_URL  # Use base URL, not full endpoint
             )
-            print(f"LLM initialized successfully with model: {LLM_MODEL}")
+            service_logger.info(f"LLM initialized successfully with model: {LLM_MODEL}")
         except Exception as e:
-            print(f"Error initializing LLM: {e}")
+            service_logger.error(f"Error initializing LLM: {e}", exc_info=True)
             self.llm = None
     
     def stream_llm(self, question: str):
         """Stream the LLM model response with a question"""
         if self.llm is None:
+            service_logger.error("Attempted to stream with uninitialized LLM")
             yield {
                 "error": "LLM not initialized",
                 "content": None,
@@ -38,6 +44,7 @@ class OllamaService:
             return
         
         try:
+            service_logger.info(f"Starting stream for question: {question[:50]}...")
             total_content = ""
             chunk_count = 0
             
@@ -46,16 +53,9 @@ class OllamaService:
                 if chunk.content:
                     total_content += chunk.content
                 
-                # Debug: Print the chunk content to see streaming granularity
-                print(f"Streaming chunk: '{chunk.content}' (length: {len(chunk.content) if chunk.content else 0})")
-                
-                # Debug: Print metadata to see what we're getting
-                if chunk_count <= 3:  # Only print for first few chunks to avoid spam
-                    print(f"Chunk attributes: {[attr for attr in dir(chunk) if not attr.startswith('_')]}")
-                    if hasattr(chunk, 'response_metadata'):
-                        print(f"Response metadata: {getattr(chunk, 'response_metadata', None)}")
-                    if hasattr(chunk, 'usage_metadata'):
-                        print(f"Usage metadata: {getattr(chunk, 'usage_metadata', None)}")
+                # Debug logging - only for first few chunks to avoid spam
+                if chunk_count <= 3:
+                    service_logger.debug(f"Streaming chunk {chunk_count}: '{chunk.content}' (length: {len(chunk.content) if chunk.content else 0})")
                 
                 yield {
                     "error": None,
@@ -65,15 +65,18 @@ class OllamaService:
                         "total_tokens": len(total_content.split()) if total_content else 0  # Rough word count
                     }
                 }
+            
+            service_logger.info(f"Streaming completed: {chunk_count} chunks, {len(total_content)} characters")
+                
         except requests.exceptions.RequestException as e:
-            print(f"Request error: {e}")
+            service_logger.error(f"Request error during streaming: {e}", exc_info=True)
             yield {
                 "error": f"Request error: {str(e)}",
                 "content": None,
                 "metadata": None
             }
         except Exception as e:
-            print(f"Error streaming LLM: {e}")
+            service_logger.error(f"Error streaming LLM: {e}", exc_info=True)
             yield {
                 "error": f"Error streaming LLM: {str(e)}",
                 "content": None,
@@ -83,6 +86,7 @@ class OllamaService:
     def invoke_llm(self, question: str) -> dict:
         """Invoke the LLM model with a question"""
         if self.llm is None:
+            service_logger.error("Attempted to invoke uninitialized LLM")
             return {
                 "error": "LLM not initialized",
                 "content": None,
@@ -90,7 +94,10 @@ class OllamaService:
             }
         
         try:
+            service_logger.info(f"Invoking LLM for question: {question[:50]}...")
             response = self.llm.invoke(question)
+            
+            service_logger.info(f"LLM response received: {len(response.content)} characters")
             
             return {
                 "error": None,
@@ -101,14 +108,14 @@ class OllamaService:
                 }
             }
         except requests.exceptions.RequestException as e:
-            print(f"Request error: {e}")
+            service_logger.error(f"Request error: {e}", exc_info=True)
             return {
                 "error": f"Request error: {str(e)}",
                 "content": None,
                 "metadata": None
             }
         except Exception as e:
-            print(f"Error invoking LLM: {e}")
+            service_logger.error(f"Error invoking LLM: {e}", exc_info=True)
             return {
                 "error": f"Error invoking LLM: {str(e)}",
                 "content": None,
@@ -118,14 +125,18 @@ class OllamaService:
     def health_check(self) -> bool:
         """Check if the LLM service is healthy"""
         if self.llm is None:
+            service_logger.warning("Health check failed: LLM not initialized")
             return False
         
         try:
+            service_logger.debug("Performing health check")
             # Try a simple request
             response = self.llm.invoke("Hello")
-            return response is not None
+            is_healthy = response is not None
+            service_logger.info(f"Health check result: {'healthy' if is_healthy else 'unhealthy'}")
+            return is_healthy
         except Exception as e:
-            print(f"Health check failed: {e}")
+            service_logger.error(f"Health check failed: {e}", exc_info=True)
             return False
 
 # Global service instance

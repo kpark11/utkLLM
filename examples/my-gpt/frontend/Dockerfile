@@ -1,4 +1,5 @@
-FROM node:18-alpine
+# Multi-stage Dockerfile for frontend
+FROM node:18-alpine as base
 
 WORKDIR /app
 
@@ -11,8 +12,12 @@ RUN npm install
 # Copy source code
 COPY . .
 
-# Expose port
-EXPOSE 3000
+# Test stage
+FROM base as test
+RUN echo "Running frontend tests..."
+RUN npm run test -- --coverage --watchAll=false
 
-# Start the application
+# Production stage
+FROM base as production
+EXPOSE 3000
 CMD ["npm", "start"]
