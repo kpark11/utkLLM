@@ -112,6 +112,9 @@ function App() {
                 currentContent += data.content;
                 finalMetadata = data.metadata;
                 
+                // Debug: Log what we're receiving
+                console.log('Received chunk:', JSON.stringify(data.content), 'Length:', data.content.length);
+                
                 // Use a closure to capture the current values
                 (function(content, metadata) {
                   setMessages(prev => prev.map(msg => 

@@ -38,17 +38,31 @@ class OllamaService:
             return
         
         try:
+            total_content = ""
+            chunk_count = 0
+            
             for chunk in self.llm.stream(question):
-                # Safe access to metadata with proper null checks
-                response_metadata = getattr(chunk, 'response_metadata', None) or {}
-                usage_metadata = getattr(chunk, 'usage_metadata', None) or {}
+                chunk_count += 1
+                if chunk.content:
+                    total_content += chunk.content
+                
+                # Debug: Print the chunk content to see streaming granularity
+                print(f"Streaming chunk: '{chunk.content}' (length: {len(chunk.content) if chunk.content else 0})")
+                
+                # Debug: Print metadata to see what we're getting
+                if chunk_count <= 3:  # Only print for first few chunks to avoid spam
+                    print(f"Chunk attributes: {[attr for attr in dir(chunk) if not attr.startswith('_')]}")
+                    if hasattr(chunk, 'response_metadata'):
+                        print(f"Response metadata: {getattr(chunk, 'response_metadata', None)}")
+                    if hasattr(chunk, 'usage_metadata'):
+                        print(f"Usage metadata: {getattr(chunk, 'usage_metadata', None)}")
                 
                 yield {
                     "error": None,
                     "content": chunk.content,
                     "metadata": {
-                        "model": response_metadata.get('model', 'unknown') if response_metadata else 'unknown',
-                        "total_tokens": usage_metadata.get('total_tokens', 'N/A') if usage_metadata else 'N/A'
+                        "model": LLM_MODEL,  # Use the configured model name
+                        "total_tokens": len(total_content.split()) if total_content else 0  # Rough word count
                     }
                 }
         except requests.exceptions.RequestException as e:
@@ -77,16 +91,13 @@ class OllamaService:
         
         try:
             response = self.llm.invoke(question)
-            # Safe access to metadata with proper null checks
-            response_metadata = getattr(response, 'response_metadata', None) or {}
-            usage_metadata = getattr(response, 'usage_metadata', None) or {}
             
             return {
                 "error": None,
                 "content": response.content,
                 "metadata": {
-                    "model": response_metadata.get('model', 'unknown') if response_metadata else 'unknown',
-                    "total_tokens": usage_metadata.get('total_tokens', 'N/A') if usage_metadata else 'N/A'
+                    "model": LLM_MODEL,  # Use the configured model name
+                    "total_tokens": len(response.content.split()) if response.content else 0  # Rough word count
                 }
             }
         except requests.exceptions.RequestException as e:
