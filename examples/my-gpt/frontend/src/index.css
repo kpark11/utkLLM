@@ -12,6 +12,241 @@ body {
   -moz-osx-font-smoothing: grayscale;
   background-color: #f7f7f8;
   height: 100vh;
+  overflow: hidden;
+  position: relative;
+}
+
+/* Futuristic animated background */
+body::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: 
+    radial-gradient(circle at 20% 80%, rgba(120, 119, 198, 0.3) 0%, transparent 50%),
+    radial-gradient(circle at 80% 20%, rgba(255, 119, 198, 0.3) 0%, transparent 50%),
+    radial-gradient(circle at 40% 40%, rgba(120, 219, 255, 0.2) 0%, transparent 50%),
+    linear-gradient(135deg, rgba(74, 144, 226, 0.1) 0%, rgba(214, 84, 213, 0.1) 100%);
+  animation: backgroundShift 15s ease-in-out infinite;
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Animated grid pattern */
+body::after {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-image: 
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 50px 50px;
+  animation: gridMove 20s linear infinite;
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Floating particles effect */
+.floating-particles {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.floating-particles::before,
+.floating-particles::after {
+  content: '';
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  background: rgba(120, 219, 255, 0.6);
+  border-radius: 50%;
+  animation: float1 8s linear infinite;
+}
+
+.floating-particles::before {
+  top: 20%;
+  left: 10%;
+  animation-delay: 0s;
+}
+
+.floating-particles::after {
+  top: 60%;
+  right: 15%;
+  animation-delay: -4s;
+  background: rgba(255, 119, 198, 0.6);
+}
+
+@keyframes float1 {
+  0% {
+    transform: translateY(100vh) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-100vh) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+/* Glowing orbs */
+.glowing-orb {
+  position: fixed;
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.glowing-orb:nth-child(1) {
+  background: radial-gradient(circle, rgba(120, 119, 198, 0.1) 0%, transparent 70%);
+  top: 10%;
+  left: 80%;
+  animation: pulse1 6s ease-in-out infinite;
+}
+
+.glowing-orb:nth-child(2) {
+  background: radial-gradient(circle, rgba(255, 119, 198, 0.1) 0%, transparent 70%);
+  bottom: 20%;
+  left: 10%;
+  animation: pulse2 8s ease-in-out infinite;
+}
+
+@keyframes pulse1 {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 0.3;
+  }
+  50% {
+    transform: scale(1.2) rotate(180deg);
+    opacity: 0.6;
+  }
+}
+
+@keyframes pulse2 {
+  0%, 100% {
+    transform: scale(1.1) rotate(0deg);
+    opacity: 0.4;
+  }
+  50% {
+    transform: scale(0.9) rotate(-180deg);
+    opacity: 0.7;
+  }
+}
+
+/* Dark theme futuristic background */
+body.dark-theme::before {
+  background: 
+    radial-gradient(circle at 20% 80%, rgba(120, 119, 198, 0.8) 0%, transparent 50%),
+    radial-gradient(circle at 80% 20%, rgba(255, 119, 198, 0.8) 0%, transparent 50%),
+    radial-gradient(circle at 40% 40%, rgba(120, 219, 255, 0.6) 0%, transparent 50%),
+    radial-gradient(circle at 60% 10%, rgba(0, 255, 150, 0.4) 0%, transparent 50%),
+    linear-gradient(135deg, rgba(74, 144, 226, 0.4) 0%, rgba(214, 84, 213, 0.4) 100%);
+}
+
+/* Dark theme grid pattern */
+body.dark-theme::after {
+  background-image: 
+    linear-gradient(rgba(120, 219, 255, 0.15) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 119, 198, 0.12) 1px, transparent 1px);
+}
+
+/* Dark theme additional effects */
+body.dark-theme {
+  background-color: #0a0a0a;
+}
+
+body.dark-theme::before {
+  animation: backgroundShift 15s ease-in-out infinite, colorShift 10s ease-in-out infinite alternate;
+}
+
+/* Additional pulsing lines for dark mode */
+body.dark-theme::after {
+  background-image: 
+    linear-gradient(rgba(120, 219, 255, 0.15) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 119, 198, 0.12) 1px, transparent 1px),
+    linear-gradient(45deg, rgba(0, 255, 150, 0.1) 1px, transparent 1px);
+  background-size: 50px 50px, 50px 50px, 30px 30px;
+  animation: gridMove 20s linear infinite, gridPulse 8s ease-in-out infinite;
+}
+
+@keyframes colorShift {
+  0% {
+    filter: hue-rotate(0deg);
+  }
+  100% {
+    filter: hue-rotate(30deg);
+  }
+}
+
+@keyframes gridPulse {
+  0%, 100% {
+    opacity: 0.7;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Dark theme glowing orbs */
+body.dark-theme .glowing-orb:nth-child(1) {
+  background: radial-gradient(circle, rgba(120, 119, 198, 0.4) 0%, transparent 70%);
+  box-shadow: 0 0 100px rgba(120, 119, 198, 0.3);
+}
+
+body.dark-theme .glowing-orb:nth-child(2) {
+  background: radial-gradient(circle, rgba(255, 119, 198, 0.4) 0%, transparent 70%);
+  box-shadow: 0 0 100px rgba(255, 119, 198, 0.3);
+}
+
+/* Dark theme floating particles */
+body.dark-theme .floating-particles::before {
+  background: rgba(120, 219, 255, 0.9);
+  box-shadow: 0 0 10px rgba(120, 219, 255, 0.8);
+}
+
+body.dark-theme .floating-particles::after {
+  background: rgba(255, 119, 198, 0.9);
+  box-shadow: 0 0 10px rgba(255, 119, 198, 0.8);
+}
+
+@keyframes backgroundShift {
+  0%, 100% {
+    transform: translateX(0) translateY(0) scale(1);
+  }
+  25% {
+    transform: translateX(-2%) translateY(-2%) scale(1.05);
+  }
+  50% {
+    transform: translateX(2%) translateY(2%) scale(0.95);
+  }
+  75% {
+    transform: translateX(-1%) translateY(1%) scale(1.02);
+  }
+}
+
+@keyframes gridMove {
+  0% {
+    transform: translate(0, 0);
+  }
+  100% {
+    transform: translate(50px, 50px);
+  }
 }
 
 code {
@@ -41,6 +276,20 @@ code {
 
 ::-webkit-scrollbar-thumb:hover {
   background: #a8a8a8;
+}
+
+/* Dark theme scrollbar */
+body.dark-theme ::-webkit-scrollbar-track {
+  background: rgba(30, 41, 59, 0.8);
+}
+
+body.dark-theme ::-webkit-scrollbar-thumb {
+  background: rgba(120, 219, 255, 0.6);
+  border-radius: 4px;
+}
+
+body.dark-theme ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 119, 198, 0.8);
 }
 
 /* Animation for fade in */

@@ -183,6 +183,11 @@ function App() {
 
   return (
     <div className={`app ${isDarkMode ? 'dark' : 'light'}`}>
+      {/* Futuristic background effects */}
+      <div className="floating-particles"></div>
+      <div className="glowing-orb"></div>
+      <div className="glowing-orb"></div>
+      
       <header className="header">
         <div className="header-content">
           <h1>My GPT</h1>
