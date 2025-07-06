@@ -13,7 +13,10 @@ app_logger = logger.getChild('main')
 app = FastAPI(
     title="My GPT Backend",
     description="A FastAPI backend for ChatGPT-like interface using Ollama",
-    version="1.0.0"
+    version="1.0.0",
+    docs_url="/docs",  # Swagger UI (default)
+    redoc_url="/redoc",  # ReDoc alternative
+    openapi_url="/openapi.json"  # OpenAPI schema
 )
 
 # Configure CORS
@@ -42,14 +45,14 @@ class HealthResponse(BaseModel):
     model: str
     base_url: str
 
-@app.get("/")
+@app.get("/", tags=["Health"])
 async def root():
-    """Root endpoint"""
+    """Root endpoint - Basic service status"""
     return {"message": "My GPT Backend is running!"}
 
-@app.get("/health", response_model=HealthResponse)
+@app.get("/health", response_model=HealthResponse, tags=["Health"])
 async def health_check():
-    """Health check endpoint"""
+    """Health check endpoint - Check if Ollama service is available"""
     app_logger.info("Health check requested")
     service_healthy = ollama_service.health_check()
     
@@ -63,9 +66,16 @@ async def health_check():
     app_logger.info(f"Health check result: {response.status}")
     return response
 
-@app.post("/chat", response_model=ChatResponse)
+@app.post("/chat", response_model=ChatResponse, tags=["Chat"])
 async def chat(request: ChatRequest):
-    """Chat endpoint - send message to Ollama and get response"""
+    """
+    Chat endpoint - Send message to Ollama and get response
+    
+    - **message**: Your message to send to the AI
+    - **conversation_id**: Optional conversation identifier for context
+    
+    Returns a complete response from the AI model.
+    """
     try:
         app_logger.info(f"Received chat request from conversation {request.conversation_id}: {request.message[:50]}...")
         
@@ -91,9 +101,16 @@ async def chat(request: ChatRequest):
         app_logger.error(f"Error in chat endpoint: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
 
-@app.post("/chat/stream")
+@app.post("/chat/stream", tags=["Chat"])
 async def chat_stream(request: ChatRequest):
-    """Streaming chat endpoint - send message to Ollama and get streaming response"""
+    """
+    Streaming chat endpoint - Send message to Ollama and get streaming response
+    
+    - **message**: Your message to send to the AI
+    - **conversation_id**: Optional conversation identifier for context
+    
+    Returns a streaming response for real-time AI generation.
+    """
     try:
         app_logger.info(f"Received streaming chat request from conversation {request.conversation_id}: {request.message[:50]}...")
         
@@ -135,9 +152,13 @@ async def chat_stream(request: ChatRequest):
         app_logger.error(f"Error in chat stream endpoint: {str(e)}", exc_info=True)
         raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
 
-@app.get("/models")
+@app.get("/models", tags=["Models"])
 async def get_models():
-    """Get available models"""
+    """
+    Get available models information
+    
+    Returns information about the current AI model and Ollama configuration.
+    """
     app_logger.info("Models info requested")
     return {
         "current_model": ollama_service.LLM_MODEL,
