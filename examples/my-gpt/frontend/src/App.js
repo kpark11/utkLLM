@@ -12,6 +12,11 @@ function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [conversationId] = useState(uuidv4());
   const [backendStatus, setBackendStatus] = useState('unknown');
+  const [isDarkMode, setIsDarkMode] = useState(() => {
+    // Check if dark mode preference is stored in localStorage
+    const saved = localStorage.getItem('darkMode');
+    return saved ? JSON.parse(saved) : false;
+  });
   const messagesEndRef = useRef(null);
 
   const scrollToBottom = () => {
@@ -25,6 +30,17 @@ function App() {
   useEffect(() => {
     checkBackendHealth();
   }, []);
+
+  // Save dark mode preference to localStorage
+  useEffect(() => {
+    localStorage.setItem('darkMode', JSON.stringify(isDarkMode));
+    // Apply theme to document body
+    document.body.className = isDarkMode ? 'dark-theme' : 'light-theme';
+  }, [isDarkMode]);
+
+  const toggleDarkMode = () => {
+    setIsDarkMode(!isDarkMode);
+  };
 
   const checkBackendHealth = async () => {
     try {
@@ -166,7 +182,7 @@ function App() {
   };
 
   return (
-    <div className="app">
+    <div className={`app ${isDarkMode ? 'dark' : 'light'}`}>
       <header className="header">
         <div className="header-content">
           <h1>My GPT</h1>
@@ -178,6 +194,13 @@ function App() {
               ></span>
               <span className="status-text">{backendStatus}</span>
             </div>
+            <button 
+              className="theme-toggle-button" 
+              onClick={toggleDarkMode}
+              title={`Switch to ${isDarkMode ? 'light' : 'dark'} mode`}
+            >
+              {isDarkMode ? '☀️' : '🌙'}
+            </button>
             <button className="clear-button" onClick={clearChat}>
               Clear Chat
             </button>
