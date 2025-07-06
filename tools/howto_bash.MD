@@ -342,6 +342,108 @@ wc -c file.txt
 wc *.txt
 ```
 
+### 6. `nano` - Simple Text Editor
+
+```bash
+# Open/create file with nano
+nano file.txt
+
+# Open file at specific line
+nano +25 file.txt
+
+# Open with line numbers displayed
+nano -l file.txt
+
+# Open in read-only mode
+nano -v file.txt
+```
+
+**Navigation in `nano`:**
+- `Ctrl+X`: Exit (will prompt to save if modified)
+- `Ctrl+O`: Save file (WriteOut)
+- `Ctrl+R`: Read/Insert file
+- `Ctrl+W`: Search (Where Is)
+- `Ctrl+\`: Search and replace
+- `Ctrl+G`: Get help
+- `Ctrl+K`: Cut line
+- `Ctrl+U`: Paste line
+- `Ctrl+C`: Show cursor position
+- `Ctrl+_`: Go to line number
+
+### 7. `vi` and `vim` - Advanced Text Editor
+
+```bash
+# Open/create file with vi
+vi file.txt
+
+# Open file at specific line
+vi +25 file.txt
+
+# Open file and go to last line
+vi + file.txt
+
+# Open multiple files
+vi file1.txt file2.txt
+```
+
+**Vi has different modes:**
+- **Normal mode**: Navigate and execute commands
+- **Insert mode**: Edit text
+- **Command mode**: Execute commands (save, quit, etc.)
+
+**Basic Vi commands:**
+```bash
+# Entering insert mode
+i          # Insert before cursor
+I          # Insert at beginning of line
+a          # Insert after cursor
+A          # Insert at end of line
+o          # Insert new line below
+O          # Insert new line above
+
+# Navigation (Normal mode)
+h, j, k, l # Left, down, up, right
+w          # Next word
+b          # Previous word
+0          # Beginning of line
+$          # End of line
+G          # Go to last line
+gg         # Go to first line
+:n         # Go to line n
+
+# Editing (Normal mode)
+x          # Delete character
+dd         # Delete line
+yy         # Copy line
+p          # Paste after cursor
+P          # Paste before cursor
+u          # Undo
+Ctrl+r     # Redo
+
+# Exiting Vi
+:w         # Save file
+:q         # Quit
+:wq        # Save and quit
+:q!        # Quit without saving
+ZZ         # Save and quit (shortcut)
+```
+
+**Vi Search and Replace:**
+```bash
+/pattern      # Search forward
+?pattern      # Search backward
+n             # Next match
+N             # Previous match
+:%s/old/new/g # Replace all occurrences
+:s/old/new/g  # Replace in current line
+```
+
+**Tips for Vi beginners:**
+- Start with `vimtutor` command for interactive tutorial
+- Use `vim` instead of `vi` for enhanced features
+- Press `Esc` to return to Normal mode
+- If stuck, press `Esc` then type `:q!` to quit without saving
+
 ---
 
 ## File Permissions
