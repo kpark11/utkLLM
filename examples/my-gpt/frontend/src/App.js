@@ -62,7 +62,8 @@ function App() {
       timestamp: new Date().toISOString()
     };
 
-    setMessages(prev => [...prev, userMessage]);
+    const currentMessages = [...messages, userMessage];
+    setMessages(currentMessages);
     setInputMessage('');
     setIsLoading(true);
 
@@ -80,6 +81,16 @@ function App() {
     setMessages(prev => [...prev, assistantMessage]);
 
     try {
+      // Prepare conversation history for the API
+      // Keep only the last 20 messages to maintain context while preventing token overflow
+      const conversationHistory = currentMessages
+        .filter(msg => msg.type !== 'error') // Exclude error messages
+        .slice(-20) // Keep only the last 20 messages
+        .map(msg => ({
+          role: msg.type === 'user' ? 'user' : 'assistant',
+          content: msg.content
+        }));
+
       const response = await fetch(`${BACKEND_URL}/chat/stream`, {
         method: 'POST',
         headers: {
@@ -87,7 +98,8 @@ function App() {
         },
         body: JSON.stringify({
           message: inputMessage,
-          conversation_id: conversationId
+          conversation_id: conversationId,
+          history: conversationHistory // Include conversation history
         })
       });
 
@@ -199,6 +211,12 @@ function App() {
               ></span>
               <span className="status-text">{backendStatus}</span>
             </div>
+            <div className="context-indicator" title="Number of messages in conversation history. The AI remembers the last 20 messages.">
+              <span className="context-icon">🧠</span>
+              <span className="context-text">
+                {messages.filter(m => m.type !== 'error').length} messages
+              </span>
+            </div>
             <button 
               className="theme-toggle-button" 
               onClick={toggleDarkMode}
@@ -222,6 +240,7 @@ function App() {
             <div className="welcome-message">
               <h2>Welcome to My GPT!</h2>
               <p>Start a conversation by typing your message below.</p>
+              <p className="memory-notice">🧠 I'll remember our conversation history to provide better, contextual responses!</p>
             </div>
           ) : (
             messages.map((message) => (
