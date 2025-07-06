@@ -1,6 +1,7 @@
 import os
 from langchain_ollama import ChatOllama
 from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
 import requests
 from logger_config import logger
 
@@ -32,8 +33,29 @@ class OllamaService:
             service_logger.error(f"Error initializing LLM: {e}", exc_info=True)
             self.llm = None
     
-    def stream_llm(self, question: str):
-        """Stream the LLM model response with a question"""
+    def _build_message_history(self, history: list = None, current_message: str = None):
+        """Build message history for LangChain"""
+        messages = []
+        
+        # Add system message for context
+        messages.append(SystemMessage(content="You are a helpful AI assistant. Please provide accurate, helpful, and contextual responses based on the conversation history."))
+        
+        # Add conversation history
+        if history:
+            for msg in history:
+                if msg.get('role') == 'user':
+                    messages.append(HumanMessage(content=msg.get('content', '')))
+                elif msg.get('role') == 'assistant':
+                    messages.append(AIMessage(content=msg.get('content', '')))
+        
+        # Add current message if provided
+        if current_message:
+            messages.append(HumanMessage(content=current_message))
+        
+        return messages
+    
+    def stream_llm(self, question: str, history: list = None):
+        """Stream the LLM model response with a question and conversation history"""
         if self.llm is None:
             service_logger.error("Attempted to stream with uninitialized LLM")
             yield {
@@ -44,11 +66,15 @@ class OllamaService:
             return
         
         try:
-            service_logger.info(f"Starting stream for question: {question[:50]}...")
+            service_logger.info(f"Starting stream for question: {question[:50]}... with {len(history) if history else 0} history messages")
+            
+            # Build message history including current question
+            messages = self._build_message_history(history, question)
+            
             total_content = ""
             chunk_count = 0
             
-            for chunk in self.llm.stream(question):
+            for chunk in self.llm.stream(messages):
                 chunk_count += 1
                 if chunk.content:
                     total_content += chunk.content
@@ -83,8 +109,8 @@ class OllamaService:
                 "metadata": None
             }
     
-    def invoke_llm(self, question: str) -> dict:
-        """Invoke the LLM model with a question"""
+    def invoke_llm(self, question: str, history: list = None) -> dict:
+        """Invoke the LLM model with a question and conversation history"""
         if self.llm is None:
             service_logger.error("Attempted to invoke uninitialized LLM")
             return {
@@ -94,8 +120,12 @@ class OllamaService:
             }
         
         try:
-            service_logger.info(f"Invoking LLM for question: {question[:50]}...")
-            response = self.llm.invoke(question)
+            service_logger.info(f"Invoking LLM for question: {question[:50]}... with {len(history) if history else 0} history messages")
+            
+            # Build message history including current question
+            messages = self._build_message_history(history, question)
+            
+            response = self.llm.invoke(messages)
             
             service_logger.info(f"LLM response received: {len(response.content)} characters")
             

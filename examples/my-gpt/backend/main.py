@@ -29,9 +29,14 @@ app.add_middleware(
 )
 
 # Request/Response models
+class ChatMessage(BaseModel):
+    role: str  # 'user' or 'assistant'
+    content: str
+
 class ChatRequest(BaseModel):
     message: str
     conversation_id: Optional[str] = None
+    history: Optional[list[ChatMessage]] = None
 
 class ChatResponse(BaseModel):
     response: str
@@ -73,14 +78,20 @@ async def chat(request: ChatRequest):
     
     - **message**: Your message to send to the AI
     - **conversation_id**: Optional conversation identifier for context
+    - **history**: Optional conversation history for context-aware responses
     
-    Returns a complete response from the AI model.
+    Returns a complete response from the AI model with full conversation context.
     """
     try:
-        app_logger.info(f"Received chat request from conversation {request.conversation_id}: {request.message[:50]}...")
+        app_logger.info(f"Received chat request from conversation {request.conversation_id}: {request.message[:50]}... with {len(request.history) if request.history else 0} history messages")
         
-        # Invoke the LLM
-        result = ollama_service.invoke_llm(request.message)
+        # Convert history to simple dict format for ollama_service
+        history = []
+        if request.history:
+            history = [{"role": msg.role, "content": msg.content} for msg in request.history]
+        
+        # Invoke the LLM with conversation history
+        result = ollama_service.invoke_llm(request.message, history)
         
         if result["error"]:
             app_logger.error(f"LLM error: {result['error']}")
@@ -108,17 +119,24 @@ async def chat_stream(request: ChatRequest):
     
     - **message**: Your message to send to the AI
     - **conversation_id**: Optional conversation identifier for context
+    - **history**: Optional conversation history for context-aware responses
     
-    Returns a streaming response for real-time AI generation.
+    Returns a streaming response for real-time AI generation with full conversation context.
     """
     try:
-        app_logger.info(f"Received streaming chat request from conversation {request.conversation_id}: {request.message[:50]}...")
+        app_logger.info(f"Received streaming chat request from conversation {request.conversation_id}: {request.message[:50]}... with {len(request.history) if request.history else 0} history messages")
         
         async def generate():
             try:
                 chunk_count = 0
-                # Stream the response from Ollama
-                for chunk in ollama_service.stream_llm(request.message):
+                
+                # Convert history to simple dict format for ollama_service
+                history = []
+                if request.history:
+                    history = [{"role": msg.role, "content": msg.content} for msg in request.history]
+                
+                # Stream the response from Ollama with conversation history
+                for chunk in ollama_service.stream_llm(request.message, history):
                     chunk_count += 1
                     
                     if chunk["error"]:
