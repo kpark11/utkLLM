@@ -1,0 +1,38 @@
+version: '3.8'
+
+services:
+  backend:
+    build: 
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: my-gpt-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://viridian.ise.utk.edu:11434}
+      - LLM_MODEL=${LLM_MODEL:-llama3}
+    volumes:
+      - ./backend:/app
+    depends_on:
+      - frontend
+    networks:
+      - my-gpt-network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: my-gpt-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      - REACT_APP_BACKEND_URL=http://localhost:8000
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    networks:
+      - my-gpt-network
+
+networks:
+  my-gpt-network:
+    driver: bridge
