@@ -1,8 +1,10 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from typing import Optional
 import logging
+import json
 from ollama_service import ollama_service
 
 # Configure logging
@@ -82,6 +84,45 @@ async def chat(request: ChatRequest):
         raise
     except Exception as e:
         logger.error(f"Error in chat endpoint: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
+
+@app.post("/chat/stream")
+async def chat_stream(request: ChatRequest):
+    """Streaming chat endpoint - send message to Ollama and get streaming response"""
+    try:
+        logger.info(f"Received streaming chat request: {request.message[:50]}...")
+        
+        async def generate():
+            try:
+                # Stream the response from Ollama
+                for chunk in ollama_service.stream_llm(request.message):
+                    if chunk["error"]:
+                        yield f"data: {json.dumps({'error': chunk['error']})}\n\n"
+                        break
+                    
+                    if chunk["content"]:
+                        yield f"data: {json.dumps({'content': chunk['content'], 'metadata': chunk.get('metadata')})}\n\n"
+                
+                # Send completion signal
+                yield f"data: {json.dumps({'done': True})}\n\n"
+                
+            except Exception as e:
+                logger.error(f"Error in streaming generation: {str(e)}")
+                yield f"data: {json.dumps({'error': f'Streaming error: {str(e)}'})}\n\n"
+        
+        return StreamingResponse(
+            generate(),
+            media_type="text/plain",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Allow-Headers": "*",
+            }
+        )
+    
+    except Exception as e:
+        logger.error(f"Error in chat stream endpoint: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
 
 @app.get("/models")

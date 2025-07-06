@@ -50,30 +50,100 @@ function App() {
     setInputMessage('');
     setIsLoading(true);
 
+    // Create a placeholder assistant message for streaming
+    const assistantMessageId = uuidv4();
+    const assistantMessage = {
+      id: assistantMessageId,
+      type: 'assistant',
+      content: '',
+      timestamp: new Date().toISOString(),
+      metadata: null,
+      complete: false
+    };
+
+    setMessages(prev => [...prev, assistantMessage]);
+
     try {
-      const response = await axios.post(`${BACKEND_URL}/chat`, {
-        message: inputMessage,
-        conversation_id: conversationId
+      const response = await fetch(`${BACKEND_URL}/chat/stream`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          message: inputMessage,
+          conversation_id: conversationId
+        })
       });
 
-      const assistantMessage = {
-        id: uuidv4(),
-        type: 'assistant',
-        content: response.data.response,
-        timestamp: new Date().toISOString(),
-        metadata: response.data.metadata
-      };
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
 
-      setMessages(prev => [...prev, assistantMessage]);
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+
+      let buffer = '';
+      let currentContent = '';
+      let finalMetadata = null;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            try {
+              const data = JSON.parse(line.slice(6));
+              
+              if (data.error) {
+                setMessages(prev => prev.map(msg => 
+                  msg.id === assistantMessageId 
+                    ? { ...msg, content: `Error: ${data.error}`, type: 'error', complete: true }
+                    : msg
+                ));
+                break;
+              }
+
+              if (data.content) {
+                currentContent += data.content;
+                finalMetadata = data.metadata;
+                
+                // Use a closure to capture the current values
+                (function(content, metadata) {
+                  setMessages(prev => prev.map(msg => 
+                    msg.id === assistantMessageId 
+                      ? { ...msg, content: content, metadata: metadata, complete: false }
+                      : msg
+                  ));
+                })(currentContent, finalMetadata);
+              }
+
+              if (data.done) {
+                // Mark message as complete to hide the cursor
+                setMessages(prev => prev.map(msg => 
+                  msg.id === assistantMessageId 
+                    ? { ...msg, complete: true }
+                    : msg
+                ));
+                break;
+              }
+            } catch (parseError) {
+              console.error('Error parsing SSE data:', parseError);
+            }
+          }
+        }
+      }
     } catch (error) {
       console.error('Error sending message:', error);
-      const errorMessage = {
-        id: uuidv4(),
-        type: 'error',
-        content: `Error: ${error.response?.data?.detail || error.message || 'Failed to send message'}`,
-        timestamp: new Date().toISOString()
-      };
-      setMessages(prev => [...prev, errorMessage]);
+      setMessages(prev => prev.map(msg => 
+        msg.id === assistantMessageId 
+          ? { ...msg, content: `Error: ${error.message || 'Failed to send message'}`, type: 'error', complete: true }
+          : msg
+      ));
     } finally {
       setIsLoading(false);
     }
@@ -124,7 +194,7 @@ function App() {
             </div>
           ) : (
             messages.map((message) => (
-              <div key={message.id} className={`message ${message.type}`}>
+              <div key={message.id} className={`message ${message.type} ${message.type === 'assistant' && !message.complete ? 'streaming' : ''}`}>
                 <div className="message-content">
                   <div className="message-header">
                     <span className="message-sender">
@@ -139,7 +209,7 @@ function App() {
                     {message.type === 'user' || message.type === 'error' ? (
                       <p>{message.content}</p>
                     ) : (
-                      <ReactMarkdown>{message.content}</ReactMarkdown>
+                      <ReactMarkdown>{message.content || ' '}</ReactMarkdown>
                     )}
                   </div>
                   {message.metadata && (

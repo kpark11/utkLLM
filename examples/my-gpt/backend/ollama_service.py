@@ -10,6 +10,8 @@ LLM_MODEL = os.getenv('LLM_MODEL', 'llama3')  # llama3; deepseek-r1:8b
 class OllamaService:
     def __init__(self):
         self.llm = None
+        self.LLM_MODEL = LLM_MODEL
+        self.OLLAMA_BASE_URL = OLLAMA_BASE_URL
         self.initialize_llm()
     
     def initialize_llm(self):
@@ -25,6 +27,45 @@ class OllamaService:
             print(f"Error initializing LLM: {e}")
             self.llm = None
     
+    def stream_llm(self, question: str):
+        """Stream the LLM model response with a question"""
+        if self.llm is None:
+            yield {
+                "error": "LLM not initialized",
+                "content": None,
+                "metadata": None
+            }
+            return
+        
+        try:
+            for chunk in self.llm.stream(question):
+                # Safe access to metadata with proper null checks
+                response_metadata = getattr(chunk, 'response_metadata', None) or {}
+                usage_metadata = getattr(chunk, 'usage_metadata', None) or {}
+                
+                yield {
+                    "error": None,
+                    "content": chunk.content,
+                    "metadata": {
+                        "model": response_metadata.get('model', 'unknown') if response_metadata else 'unknown',
+                        "total_tokens": usage_metadata.get('total_tokens', 'N/A') if usage_metadata else 'N/A'
+                    }
+                }
+        except requests.exceptions.RequestException as e:
+            print(f"Request error: {e}")
+            yield {
+                "error": f"Request error: {str(e)}",
+                "content": None,
+                "metadata": None
+            }
+        except Exception as e:
+            print(f"Error streaming LLM: {e}")
+            yield {
+                "error": f"Error streaming LLM: {str(e)}",
+                "content": None,
+                "metadata": None
+            }
+    
     def invoke_llm(self, question: str) -> dict:
         """Invoke the LLM model with a question"""
         if self.llm is None:
@@ -36,12 +77,16 @@ class OllamaService:
         
         try:
             response = self.llm.invoke(question)
+            # Safe access to metadata with proper null checks
+            response_metadata = getattr(response, 'response_metadata', None) or {}
+            usage_metadata = getattr(response, 'usage_metadata', None) or {}
+            
             return {
                 "error": None,
                 "content": response.content,
                 "metadata": {
-                    "model": response.response_metadata.get('model', 'unknown'),
-                    "total_tokens": response.usage_metadata.get('total_tokens', 'N/A') if hasattr(response, 'usage_metadata') else 'N/A'
+                    "model": response_metadata.get('model', 'unknown') if response_metadata else 'unknown',
+                    "total_tokens": usage_metadata.get('total_tokens', 'N/A') if usage_metadata else 'N/A'
                 }
             }
         except requests.exceptions.RequestException as e:
