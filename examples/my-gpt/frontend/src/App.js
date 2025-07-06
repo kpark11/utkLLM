@@ -10,6 +10,7 @@ function App() {
   const [messages, setMessages] = useState([]);
   const [inputMessage, setInputMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isStreaming, setIsStreaming] = useState(false);
   const [conversationId] = useState(uuidv4());
   const [backendStatus, setBackendStatus] = useState('unknown');
   const [isDarkMode, setIsDarkMode] = useState(() => {
@@ -66,6 +67,7 @@ function App() {
     setMessages(currentMessages);
     setInputMessage('');
     setIsLoading(true);
+    setIsStreaming(false);
 
     // Create a placeholder assistant message for streaming
     const assistantMessageId = uuidv4();
@@ -78,6 +80,7 @@ function App() {
       complete: false
     };
 
+    // Add the assistant message immediately but keep loading state for dots
     setMessages(prev => [...prev, assistantMessage]);
 
     try {
@@ -109,6 +112,12 @@ function App() {
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
+      
+      // Show typing dots for 500ms, then start streaming
+      setTimeout(() => {
+        setIsLoading(false);
+        setIsStreaming(true);
+      }, 500);
 
       let buffer = '';
       let currentContent = '';
@@ -160,6 +169,7 @@ function App() {
                     ? { ...msg, complete: true }
                     : msg
                 ));
+                setIsStreaming(false);
                 break;
               }
             } catch (parseError) {
@@ -177,6 +187,7 @@ function App() {
       ));
     } finally {
       setIsLoading(false);
+      setIsStreaming(false);
     }
   };
 
@@ -258,6 +269,12 @@ function App() {
                   <div className="message-body">
                     {message.type === 'user' || message.type === 'error' ? (
                       <p>{message.content}</p>
+                    ) : message.type === 'assistant' && message.content === '' && isLoading ? (
+                      <div className="typing-indicator">
+                        <span></span>
+                        <span></span>
+                        <span></span>
+                      </div>
                     ) : (
                       <ReactMarkdown>{message.content || ' '}</ReactMarkdown>
                     )}
@@ -273,22 +290,6 @@ function App() {
                 </div>
               </div>
             ))
-          )}
-          {isLoading && (
-            <div className="message assistant">
-              <div className="message-content">
-                <div className="message-header">
-                  <span className="message-sender">Assistant</span>
-                </div>
-                <div className="message-body">
-                  <div className="typing-indicator">
-                    <span></span>
-                    <span></span>
-                    <span></span>
-                  </div>
-                </div>
-              </div>
-            </div>
           )}
           <div ref={messagesEndRef} />
         </div>
