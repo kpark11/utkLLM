@@ -22,6 +22,7 @@ function App() {
     const saved = localStorage.getItem('autoReadResponses');
     return saved ? JSON.parse(saved) : false;
   });
+  const [showSettings, setShowSettings] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(() => {
     // Check if dark mode preference is stored in localStorage
     const saved = localStorage.getItem('darkMode');
@@ -49,6 +50,17 @@ function App() {
     // Check if speech synthesis is supported
     if ('speechSynthesis' in window) {
       setSpeechSynthesisSupported(true);
+      
+      // Load voices (sometimes they load asynchronously)
+      const loadVoices = () => {
+        const voices = window.speechSynthesis.getVoices();
+        if (voices.length > 0) {
+          console.log('Speech synthesis voices loaded:', voices.length);
+        }
+      };
+      
+      loadVoices();
+      window.speechSynthesis.onvoiceschanged = loadVoices;
     }
   }, []);
 
@@ -86,18 +98,66 @@ function App() {
     }
     
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = 0.9; // Slightly slower for better clarity
+    utterance.rate = 0.85; // Slower for more natural speech
     utterance.pitch = 1.0;
     utterance.volume = 1.0;
     
-    // Find a natural-sounding voice (prefer female voices as they tend to be clearer)
+    // Find the most natural-sounding voice
     const voices = window.speechSynthesis.getVoices();
-    const preferredVoice = voices.find(voice => 
-      voice.lang.startsWith('en') && (voice.name.includes('Female') || voice.name.includes('Samantha') || voice.name.includes('Karen'))
-    ) || voices.find(voice => voice.lang.startsWith('en')) || voices[0];
+    console.log('Available voices:', voices.map(v => ({ name: v.name, lang: v.lang, quality: v.localService ? 'High' : 'Network' })));
+    
+    // Priority order for natural voices
+    const naturalVoiceNames = [
+      // macOS high-quality voices
+      'Samantha', 'Alex', 'Victoria', 'Allison', 'Ava', 'Susan', 'Karen', 'Moira',
+      // Windows high-quality voices  
+      'Microsoft Zira Desktop', 'Microsoft David Desktop', 'Microsoft Hazel Desktop',
+      'Microsoft Eva Desktop', 'Microsoft Aria Desktop',
+      // Chrome/Edge enhanced voices
+      'Google UK English Female', 'Google UK English Male', 'Google US English',
+      // Fallback natural voices
+      'Microsoft Zira', 'Microsoft David', 'Microsoft Mark', 'Microsoft Hazel'
+    ];
+    
+    // First try to find a high-quality local voice by name
+    let preferredVoice = null;
+    for (const voiceName of naturalVoiceNames) {
+      preferredVoice = voices.find(voice => 
+        voice.name.includes(voiceName) && 
+        voice.lang.startsWith('en') &&
+        voice.localService // Prefer local/high-quality voices
+      );
+      if (preferredVoice) break;
+    }
+    
+    // If no local high-quality voice found, try network voices
+    if (!preferredVoice) {
+      for (const voiceName of naturalVoiceNames) {
+        preferredVoice = voices.find(voice => 
+          voice.name.includes(voiceName) && 
+          voice.lang.startsWith('en')
+        );
+        if (preferredVoice) break;
+      }
+    }
+    
+    // Fallback to any good English voice
+    if (!preferredVoice) {
+      preferredVoice = voices.find(voice => 
+        voice.lang.startsWith('en') && 
+        voice.localService &&
+        (voice.name.toLowerCase().includes('female') || voice.name.toLowerCase().includes('premium'))
+      ) || voices.find(voice => 
+        voice.lang.startsWith('en') && 
+        voice.localService
+      ) || voices.find(voice => 
+        voice.lang.startsWith('en')
+      ) || voices[0];
+    }
     
     if (preferredVoice) {
       utterance.voice = preferredVoice;
+      console.log('Selected voice:', preferredVoice.name, 'Local:', preferredVoice.localService);
     }
     
     utterance.onstart = () => {
@@ -120,6 +180,67 @@ function App() {
       window.speechSynthesis.cancel();
       setIsSpeaking(false);
     }
+  };
+
+  const testVoice = () => {
+    speakText("Hello! This is how I sound when reading your AI assistant's responses. I hope you find my voice natural and pleasant to listen to.");
+  };
+
+  const openSettings = () => {
+    setShowSettings(true);
+  };
+
+  const closeSettings = () => {
+    setShowSettings(false);
+  };
+
+  const getSelectedVoiceInfo = () => {
+    if (!speechSynthesisSupported) return null;
+    
+    const voices = window.speechSynthesis.getVoices();
+    const naturalVoiceNames = [
+      'Samantha', 'Alex', 'Victoria', 'Allison', 'Ava', 'Susan', 'Karen', 'Moira',
+      'Microsoft Zira Desktop', 'Microsoft David Desktop', 'Microsoft Hazel Desktop',
+      'Microsoft Eva Desktop', 'Microsoft Aria Desktop',
+      'Google UK English Female', 'Google UK English Male', 'Google US English',
+      'Microsoft Zira', 'Microsoft David', 'Microsoft Mark', 'Microsoft Hazel'
+    ];
+    
+    // Use same logic as speakText to find the voice
+    let preferredVoice = null;
+    for (const voiceName of naturalVoiceNames) {
+      preferredVoice = voices.find(voice => 
+        voice.name.includes(voiceName) && 
+        voice.lang.startsWith('en') &&
+        voice.localService
+      );
+      if (preferredVoice) break;
+    }
+    
+    if (!preferredVoice) {
+      for (const voiceName of naturalVoiceNames) {
+        preferredVoice = voices.find(voice => 
+          voice.name.includes(voiceName) && 
+          voice.lang.startsWith('en')
+        );
+        if (preferredVoice) break;
+      }
+    }
+    
+    if (!preferredVoice) {
+      preferredVoice = voices.find(voice => 
+        voice.lang.startsWith('en') && 
+        voice.localService &&
+        (voice.name.toLowerCase().includes('female') || voice.name.toLowerCase().includes('premium'))
+      ) || voices.find(voice => 
+        voice.lang.startsWith('en') && 
+        voice.localService
+      ) || voices.find(voice => 
+        voice.lang.startsWith('en')
+      ) || voices[0];
+    }
+    
+    return preferredVoice;
   };
 
   const checkBackendHealth = async () => {
@@ -378,15 +499,13 @@ function App() {
             >
               {isDarkMode ? '☀️' : '🌙'}
             </button>
-            {speechSynthesisSupported && (
-              <button 
-                className="auto-read-toggle-button" 
-                onClick={toggleAutoRead}
-                title={`${autoReadResponses ? 'Disable' : 'Enable'} auto-read responses`}
-              >
-                {autoReadResponses ? '🔊' : '🔇'}
-              </button>
-            )}
+            <button 
+              className="settings-button" 
+              onClick={openSettings}
+              title="Open settings"
+            >
+              ⚙️
+            </button>
             {isSpeaking && (
               <button 
                 className="stop-speaking-button" 
@@ -413,12 +532,7 @@ function App() {
               <h2>Welcome to My GPT!</h2>
               <p>Start a conversation by typing your message below{speechSupported ? ' or click the microphone to speak' : ''}.</p>
               <p className="memory-notice">🧠 I'll remember our conversation history to provide better, contextual responses!</p>
-              {speechSupported && (
-                <p className="voice-notice">🎤 Voice input is available - click the microphone button to speak your questions!</p>
-              )}
-              {speechSynthesisSupported && (
-                <p className="speech-notice">🔊 Text-to-speech is available - toggle the speaker button to auto-read responses!</p>
-              )}
+              <p className="settings-notice">⚙️ Click the settings button in the header to configure voice options and preferences!</p>
             </div>
           ) : (
             messages.map((message) => (
@@ -507,6 +621,167 @@ function App() {
           </div>
         </form>
       </footer>
+
+      {/* Settings Modal */}
+      {showSettings && (
+        <div className="settings-overlay" onClick={closeSettings}>
+          <div className="settings-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="settings-header">
+              <h2>⚙️ Settings</h2>
+              <button className="close-button" onClick={closeSettings}>
+                ✕
+              </button>
+            </div>
+            
+            <div className="settings-content">
+              {/* Appearance Settings */}
+              <div className="settings-section">
+                <h3>🎨 Appearance</h3>
+                <div className="setting-item">
+                  <label>
+                    <span>Dark Mode</span>
+                    <button 
+                      className={`toggle-switch ${isDarkMode ? 'active' : ''}`}
+                      onClick={toggleDarkMode}
+                    >
+                      <span className="toggle-slider"></span>
+                    </button>
+                  </label>
+                  <p className="setting-description">
+                    Switch between light and dark themes
+                  </p>
+                </div>
+              </div>
+
+              {/* Speech Settings */}
+              {speechSynthesisSupported && (
+                <div className="settings-section">
+                  <h3>🔊 Text-to-Speech</h3>
+                  <div className="setting-item">
+                    <label>
+                      <span>Auto-read Responses</span>
+                      <button 
+                        className={`toggle-switch ${autoReadResponses ? 'active' : ''}`}
+                        onClick={toggleAutoRead}
+                      >
+                        <span className="toggle-slider"></span>
+                      </button>
+                    </label>
+                    <p className="setting-description">
+                      Automatically read AI responses aloud when they finish
+                    </p>
+                  </div>
+                  
+                  <div className="setting-item">
+                    <label>
+                      <span>Current Voice</span>
+                    </label>
+                    <p className="setting-description">
+                      {(() => {
+                        const voice = getSelectedVoiceInfo();
+                        return voice ? 
+                          `${voice.name} (${voice.localService ? 'High Quality' : 'Network'})` : 
+                          'Default system voice';
+                      })()}
+                    </p>
+                    <div className="setting-actions">
+                      <button 
+                        className="test-voice-button-small" 
+                        onClick={testVoice}
+                        disabled={isSpeaking}
+                      >
+                        {isSpeaking ? '🔊 Playing...' : '🎧 Test Voice'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Voice Input Settings */}
+              {speechSupported && (
+                <div className="settings-section">
+                  <h3>🎤 Voice Input</h3>
+                  <div className="setting-item">
+                    <label>
+                      <span>Speech Recognition</span>
+                      <span className="status-badge enabled">Enabled</span>
+                    </label>
+                    <p className="setting-description">
+                      Use the microphone button to speak your questions
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Chat Settings */}
+              <div className="settings-section">
+                <h3>💬 Chat Behavior</h3>
+                <div className="setting-item">
+                  <label>
+                    <span>Conversation Memory</span>
+                    <span className="status-badge enabled">Last 20 messages</span>
+                  </label>
+                  <p className="setting-description">
+                    The AI remembers recent conversation context for better responses
+                  </p>
+                </div>
+                
+                <div className="setting-item">
+                  <label>
+                    <span>Streaming Responses</span>
+                    <span className="status-badge enabled">Enabled</span>
+                  </label>
+                  <p className="setting-description">
+                    See responses appear in real-time as the AI generates them
+                  </p>
+                </div>
+              </div>
+
+              {/* System Info */}
+              <div className="settings-section">
+                <h3>🔧 System Information</h3>
+                <div className="setting-item">
+                  <label>
+                    <span>Backend Status</span>
+                    <span className={`status-badge ${backendStatus}`}>
+                      {backendStatus}
+                    </span>
+                  </label>
+                  <p className="setting-description">
+                    Connection status to the AI backend service
+                  </p>
+                </div>
+                
+                <div className="setting-item">
+                  <label>
+                    <span>Browser Compatibility</span>
+                  </label>
+                  <div className="compatibility-list">
+                    <div className="compatibility-item">
+                      <span>Speech Recognition:</span>
+                      <span className={`status-badge ${speechSupported ? 'enabled' : 'disabled'}`}>
+                        {speechSupported ? 'Supported' : 'Not Supported'}
+                      </span>
+                    </div>
+                    <div className="compatibility-item">
+                      <span>Text-to-Speech:</span>
+                      <span className={`status-badge ${speechSynthesisSupported ? 'enabled' : 'disabled'}`}>
+                        {speechSynthesisSupported ? 'Supported' : 'Not Supported'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="settings-footer">
+              <button className="settings-close-button" onClick={closeSettings}>
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
