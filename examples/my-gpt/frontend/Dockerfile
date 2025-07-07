@@ -1,5 +1,5 @@
 # Multi-stage Dockerfile for frontend
-FROM node:18-alpine as base
+FROM node:18-alpine AS base
 
 WORKDIR /app
 
@@ -13,16 +13,16 @@ RUN npm install
 COPY . .
 
 # Test stage
-FROM base as test
+FROM base AS test
 RUN echo "Running frontend tests..."
 RUN npm run test -- --coverage --watchAll=false
 
 # Build stage
-FROM base as build
+FROM base AS build
 RUN npm run build
 
 # Production stage
-FROM nginx:alpine as production
+FROM nginx:alpine AS production
 COPY --from=build /app/build /usr/share/nginx/html
 
 # Copy custom nginx configuration

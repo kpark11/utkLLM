@@ -377,6 +377,16 @@ ssh-keygen -t rsa -b 4096 -C "github-actions-deploy" -f id_rsa_github -N ""
 
 - To run mannually
 ```bash
+
+   docker build --platform linux/amd64 -t my-gpt-backend:latest -t ilabutk/my-gpt-backend:latest ./backend --target production
+   docker push ilabutk/my-gpt-backend:latest
+
+   docker build --platform linux/amd64 -t my-gpt-frontend:latest -t ilabutk/my-gpt-frontend:latest ./frontend --target production
+   docker push ilabutk/my-gpt-frontend:latest
+
+   docker stop my-gpt-backend my-gpt-backend
+   docker rm my-gpt-backend my-gpt-backend
+
    docker stop my-gpt-backend my-gpt-frontend
    docker rm my-gpt-backend my-gpt-frontend
 
@@ -389,7 +399,7 @@ ssh-keygen -t rsa -b 4096 -C "github-actions-deploy" -f id_rsa_github -N ""
 
    docker run -d \
       --name my-gpt-frontend \
-      -p 3001:3000 \
+      -p 3002:80 \
       -e REACT_APP_BACKEND_URL=http://viridian.ise.utk.edu:8002 \
       --restart unless-stopped \
       ilabutk/my-gpt-frontend:latest   
