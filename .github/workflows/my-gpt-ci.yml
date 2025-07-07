@@ -136,7 +136,7 @@ jobs:
           # Start backend container
           docker run -d \
             --name my-gpt-backend \
-            -p ${{ env.PROD_BACKEND_PORT }}:8001 \
+            -p ${{ env.PROD_BACKEND_PORT }}:8000 \
             --restart unless-stopped \
             ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-backend:latest
           
@@ -146,7 +146,7 @@ jobs:
           # Start frontend container
           docker run -d \
             --name my-gpt-frontend \
-            -p ${{ env.PROD_FRONTEND_PORT }}:3001 \
+            -p ${{ env.PROD_FRONTEND_PORT }}:3000 \
             -e REACT_APP_BACKEND_URL=${{ env.REACT_APP_BACKEND_URL }} \
             --restart unless-stopped \
             ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-frontend:latest
