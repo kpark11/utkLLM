@@ -114,6 +114,11 @@ jobs:
     if: github.ref == 'refs/heads/main'
     
     steps:
+    - name: Debug SSH connection
+      run: |
+        echo "Testing SSH connection to ${{ env.PROD_HOST }}"
+        ssh-keyscan -H ${{ env.PROD_HOST }} >> ~/.ssh/known_hosts || true
+    
     - name: Deploy to production server
       uses: appleboy/ssh-action@v1.0.3
       with:
@@ -142,6 +147,10 @@ jobs:
           
           # Wait for backend to be ready
           sleep 5
+
+          # Stop and remove existing frontend container if it exists
+          docker stop my-gpt-frontend 2>/dev/null || true
+          docker rm my-gpt-frontend 2>/dev/null || true
           
           # Start frontend container
           docker run -d \
