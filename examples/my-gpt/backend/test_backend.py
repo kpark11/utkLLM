@@ -115,6 +115,94 @@ class TestMain:
         data = response.json()
         assert data["current_model"] == "test-model"
         assert data["base_url"] == "http://test:11434"
+    
+    @patch('main.ollama_service')
+    def test_chat_endpoint_with_history(self, mock_service):
+        """Test chat request with conversation history"""
+        mock_service.invoke_llm.return_value = {
+            "error": None,
+            "content": "Hello! How can I help you?",
+            "metadata": {"model": "test-model", "total_tokens": 6}
+        }
+        
+        response = self.client.post("/chat", json={
+            "message": "Hello",
+            "conversation_id": "test-123",
+            "history": [
+                {"role": "user", "content": "Hi there"},
+                {"role": "assistant", "content": "Hello! How can I help you?"}
+            ]
+        })
+        
+        assert response.status_code == 200
+        data = response.json()
+        assert data["response"] == "Hello! How can I help you?"
+        assert data["conversation_id"] == "test-123"
+        # Verify that history was passed to the service
+        mock_service.invoke_llm.assert_called_once()
+        call_args = mock_service.invoke_llm.call_args
+        assert call_args[0][0] == "Hello"  # message
+        assert len(call_args[0][1]) == 2  # history length
+        assert call_args[0][1][0]["role"] == "user"
+        assert call_args[0][1][0]["content"] == "Hi there"
+
+    @patch('main.ollama_service')
+    def test_chat_stream_endpoint_success(self, mock_service):
+        """Test successful streaming chat request"""
+        # Mock streaming chunks
+        mock_service.stream_llm.return_value = [
+            {"error": None, "content": "Hello", "metadata": None},
+            {"error": None, "content": " there!", "metadata": {"model": "test-model", "total_tokens": 2}}
+        ]
+        
+        response = self.client.post("/chat/stream", json={
+            "message": "Hello",
+            "conversation_id": "test-123"
+        })
+        
+        assert response.status_code == 200
+        # For streaming response, we can't easily test the content without more complex mocking
+        # but we can verify the response type and status
+        assert "text/plain" in response.headers.get("content-type", "")
+
+    @patch('main.ollama_service')
+    def test_chat_stream_endpoint_with_history(self, mock_service):
+        """Test streaming chat request with conversation history"""
+        mock_service.stream_llm.return_value = [
+            {"error": None, "content": "Hello", "metadata": None},
+            {"error": None, "content": " there!", "metadata": {"model": "test-model", "total_tokens": 2}}
+        ]
+        
+        response = self.client.post("/chat/stream", json={
+            "message": "Hello",
+            "conversation_id": "test-123",
+            "history": [
+                {"role": "user", "content": "Previous message"},
+                {"role": "assistant", "content": "Previous response"}
+            ]
+        })
+        
+        assert response.status_code == 200
+        # Verify that history was passed to the service
+        mock_service.stream_llm.assert_called_once()
+        call_args = mock_service.stream_llm.call_args
+        assert call_args[0][0] == "Hello"  # message
+        assert len(call_args[0][1]) == 2  # history length
+
+    @patch('main.ollama_service')
+    def test_chat_stream_endpoint_error(self, mock_service):
+        """Test streaming chat request with error"""
+        mock_service.stream_llm.return_value = [
+            {"error": "LLM not available", "content": None, "metadata": None}
+        ]
+        
+        response = self.client.post("/chat/stream", json={
+            "message": "Hello",
+            "conversation_id": "test-123"
+        })
+        
+        assert response.status_code == 200
+        # Error handling is done within the streaming response
 
 
 class TestOllamaService:
@@ -239,43 +327,82 @@ class TestOllamaService:
         
         assert result is False
 
+    def test_invoke_llm_with_history(self):
+        """Test LLM invocation with conversation history"""
+        mock_response = Mock()
+        mock_response.content = "Hello! How can I help you?"
+        self.service.llm = Mock()
+        self.service.llm.invoke.return_value = mock_response
+        
+        # Use dictionary objects (as they are passed from the frontend)
+        history = [
+            {"role": "user", "content": "Hi there"},
+            {"role": "assistant", "content": "Hello!"}
+        ]
+        
+        result = self.service.invoke_llm("What's the weather?", history)
+        
+        assert result["error"] is None
+        assert result["content"] == "Hello! How can I help you?"
+        assert result["metadata"]["model"] == LLM_MODEL
+        # Verify that the LLM was called with formatted messages
+        self.service.llm.invoke.assert_called_once()
+        call_args = self.service.llm.invoke.call_args[0][0]
+        assert len(call_args) == 4  # system + 2 history + 1 new message
 
-class TestRequestModels:
-    """Test cases for request/response models"""
-    
-    def test_chat_request_valid(self):
-        """Test valid ChatRequest"""
-        from main import ChatRequest
+    def test_stream_llm_with_history(self):
+        """Test LLM streaming with conversation history"""
+        # Mock streaming chunks
+        mock_chunk1 = Mock()
+        mock_chunk1.content = "Hello"
+        mock_chunk2 = Mock()
+        mock_chunk2.content = " there!"
         
-        request = ChatRequest(message="Hello", conversation_id="test-123")
+        self.service.llm = Mock()
+        self.service.llm.stream.return_value = [mock_chunk1, mock_chunk2]
         
-        assert request.message == "Hello"
-        assert request.conversation_id == "test-123"
-    
-    def test_chat_request_optional_conversation_id(self):
-        """Test ChatRequest with optional conversation_id"""
-        from main import ChatRequest
+        # Use dictionary objects (as they are passed from the frontend)
+        history = [
+            {"role": "user", "content": "Hi there"},
+            {"role": "assistant", "content": "Hello!"}
+        ]
         
-        request = ChatRequest(message="Hello")
+        chunks = list(self.service.stream_llm("What's the weather?", history))
         
-        assert request.message == "Hello"
-        assert request.conversation_id is None
-    
-    def test_chat_response_model(self):
-        """Test ChatResponse model"""
-        from main import ChatResponse
+        assert len(chunks) == 2
+        assert chunks[0]["content"] == "Hello"
+        assert chunks[1]["content"] == " there!"
+        # Verify that the LLM was called with formatted messages
+        self.service.llm.stream.assert_called_once()
+        call_args = self.service.llm.stream.call_args[0][0]
+        assert len(call_args) == 4  # system + 2 history + 1 new message
+
+    def test_build_message_history_no_history(self):
+        """Test message history building without history"""
+        message_list = self.service._build_message_history(None, "Hello")
         
-        response = ChatResponse(
-            response="Hello!",
-            conversation_id="test-123",
-            metadata={"model": "test", "tokens": 1},
-            error=None
-        )
+        assert len(message_list) == 2  # system + user message
+        assert message_list[0].type == "system"
+        assert message_list[1].type == "human"
+        assert message_list[1].content == "Hello"
+
+    def test_build_message_history_with_history(self):
+        """Test message history building with history"""
+        history = [
+            {"role": "user", "content": "Hi"},
+            {"role": "assistant", "content": "Hello!"}
+        ]
         
-        assert response.response == "Hello!"
-        assert response.conversation_id == "test-123"
-        assert response.metadata["model"] == "test"
-        assert response.error is None
+        message_list = self.service._build_message_history(history, "What's the weather?")
+        
+        assert len(message_list) == 4  # system + 2 history + 1 new message
+        assert message_list[0].type == "system"
+        assert message_list[1].type == "human"
+        assert message_list[1].content == "Hi"
+        assert message_list[2].type == "ai"
+        assert message_list[2].content == "Hello!"
+        assert message_list[3].type == "human"
+        assert message_list[3].content == "What's the weather?"
 
 
 # Integration tests
@@ -314,6 +441,78 @@ class TestIntegration:
         data = chat_response.json()
         assert data["response"] == "I'm a helpful AI assistant!"
         assert data["conversation_id"] == "test-conversation"
+
+
+class TestRequestModels:
+    """Test cases for request/response models"""
+    
+    def test_chat_request_valid(self):
+        """Test valid ChatRequest"""
+        from main import ChatRequest
+        
+        request = ChatRequest(message="Hello", conversation_id="test-123")
+        
+        assert request.message == "Hello"
+        assert request.conversation_id == "test-123"
+        assert request.history is None
+    
+    def test_chat_request_with_history(self):
+        """Test ChatRequest with conversation history"""
+        from main import ChatRequest, ChatMessage
+        
+        history = [
+            ChatMessage(role="user", content="Hi"),
+            ChatMessage(role="assistant", content="Hello!")
+        ]
+        
+        request = ChatRequest(
+            message="What's the weather?",
+            conversation_id="test-123",
+            history=history
+        )
+        
+        assert request.message == "What's the weather?"
+        assert request.conversation_id == "test-123"
+        assert len(request.history) == 2
+        assert request.history[0].role == "user"
+        assert request.history[0].content == "Hi"
+        assert request.history[1].role == "assistant"
+        assert request.history[1].content == "Hello!"
+    
+    def test_chat_request_optional_conversation_id(self):
+        """Test ChatRequest with optional conversation_id"""
+        from main import ChatRequest
+        
+        request = ChatRequest(message="Hello")
+        
+        assert request.message == "Hello"
+        assert request.conversation_id is None
+        assert request.history is None
+    
+    def test_chat_message_model(self):
+        """Test ChatMessage model"""
+        from main import ChatMessage
+        
+        message = ChatMessage(role="user", content="Hello world")
+        
+        assert message.role == "user"
+        assert message.content == "Hello world"
+    
+    def test_chat_response_model(self):
+        """Test ChatResponse model"""
+        from main import ChatResponse
+        
+        response = ChatResponse(
+            response="Hello!",
+            conversation_id="test-123",
+            metadata={"model": "test", "tokens": 1},
+            error=None
+        )
+        
+        assert response.response == "Hello!"
+        assert response.conversation_id == "test-123"
+        assert response.metadata["model"] == "test"
+        assert response.error is None
 
 
 if __name__ == "__main__":
