@@ -13,12 +13,22 @@ function App() {
   const [isStreaming, setIsStreaming] = useState(false);
   const [conversationId] = useState(uuidv4());
   const [backendStatus, setBackendStatus] = useState('unknown');
+  const [isListening, setIsListening] = useState(false);
+  const [speechSupported, setSpeechSupported] = useState(false);
+  const [speechSynthesisSupported, setSpeechSynthesisSupported] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [autoReadResponses, setAutoReadResponses] = useState(() => {
+    // Check if auto-read preference is stored in localStorage
+    const saved = localStorage.getItem('autoReadResponses');
+    return saved ? JSON.parse(saved) : false;
+  });
   const [isDarkMode, setIsDarkMode] = useState(() => {
     // Check if dark mode preference is stored in localStorage
     const saved = localStorage.getItem('darkMode');
     return saved ? JSON.parse(saved) : false;
   });
   const messagesEndRef = useRef(null);
+  const inputRef = useRef(null);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -30,6 +40,16 @@ function App() {
 
   useEffect(() => {
     checkBackendHealth();
+    
+    // Check if speech recognition is supported
+    if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+      setSpeechSupported(true);
+    }
+    
+    // Check if speech synthesis is supported
+    if ('speechSynthesis' in window) {
+      setSpeechSynthesisSupported(true);
+    }
   }, []);
 
   // Save dark mode preference to localStorage
@@ -39,8 +59,67 @@ function App() {
     document.body.className = isDarkMode ? 'dark-theme' : 'light-theme';
   }, [isDarkMode]);
 
+  // Save auto-read preference to localStorage
+  useEffect(() => {
+    localStorage.setItem('autoReadResponses', JSON.stringify(autoReadResponses));
+  }, [autoReadResponses]);
+
   const toggleDarkMode = () => {
     setIsDarkMode(!isDarkMode);
+  };
+
+  const toggleAutoRead = () => {
+    setAutoReadResponses(!autoReadResponses);
+    // Stop any current speech when toggling
+    if (window.speechSynthesis.speaking) {
+      window.speechSynthesis.cancel();
+      setIsSpeaking(false);
+    }
+  };
+
+  const speakText = (text) => {
+    if (!speechSynthesisSupported || !text.trim()) return;
+    
+    // Stop any current speech
+    if (window.speechSynthesis.speaking) {
+      window.speechSynthesis.cancel();
+    }
+    
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = 0.9; // Slightly slower for better clarity
+    utterance.pitch = 1.0;
+    utterance.volume = 1.0;
+    
+    // Find a natural-sounding voice (prefer female voices as they tend to be clearer)
+    const voices = window.speechSynthesis.getVoices();
+    const preferredVoice = voices.find(voice => 
+      voice.lang.startsWith('en') && (voice.name.includes('Female') || voice.name.includes('Samantha') || voice.name.includes('Karen'))
+    ) || voices.find(voice => voice.lang.startsWith('en')) || voices[0];
+    
+    if (preferredVoice) {
+      utterance.voice = preferredVoice;
+    }
+    
+    utterance.onstart = () => {
+      setIsSpeaking(true);
+    };
+    
+    utterance.onend = () => {
+      setIsSpeaking(false);
+    };
+    
+    utterance.onerror = () => {
+      setIsSpeaking(false);
+    };
+    
+    window.speechSynthesis.speak(utterance);
+  };
+
+  const stopSpeaking = () => {
+    if (window.speechSynthesis.speaking) {
+      window.speechSynthesis.cancel();
+      setIsSpeaking(false);
+    }
   };
 
   const checkBackendHealth = async () => {
@@ -50,6 +129,48 @@ function App() {
     } catch (error) {
       setBackendStatus('offline');
     }
+  };
+
+  const startVoiceRecognition = () => {
+    if (!speechSupported) {
+      alert('Speech recognition is not supported in your browser');
+      return;
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.lang = 'en-US';
+
+    recognition.onstart = () => {
+      setIsListening(true);
+    };
+
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript;
+      setInputMessage(transcript);
+      setIsListening(false);
+    };
+
+    recognition.onerror = (event) => {
+      console.error('Speech recognition error:', event.error);
+      setIsListening(false);
+      if (event.error === 'not-allowed') {
+        alert('Microphone access denied. Please allow microphone access to use voice input.');
+      } else if (event.error === 'no-speech') {
+        alert('No speech detected. Please try again.');
+      } else {
+        alert('Speech recognition error: ' + event.error);
+      }
+    };
+
+    recognition.onend = () => {
+      setIsListening(false);
+    };
+
+    recognition.start();
   };
 
   const sendMessage = async (e) => {
@@ -68,6 +189,11 @@ function App() {
     setInputMessage('');
     setIsLoading(true);
     setIsStreaming(false);
+
+    // Focus the input field after sending
+    setTimeout(() => {
+      inputRef.current?.focus();
+    }, 100);
 
     // Create a placeholder assistant message for streaming
     const assistantMessageId = uuidv4();
@@ -170,6 +296,14 @@ function App() {
                     : msg
                 ));
                 setIsStreaming(false);
+                
+                // Auto-read the response if enabled
+                if (autoReadResponses && currentContent.trim()) {
+                  // Small delay to let the message render completely
+                  setTimeout(() => {
+                    speakText(currentContent);
+                  }, 300);
+                }
                 break;
               }
             } catch (parseError) {
@@ -188,11 +322,20 @@ function App() {
     } finally {
       setIsLoading(false);
       setIsStreaming(false);
+      // Ensure input field is focused when response is complete
+      setTimeout(() => {
+        inputRef.current?.focus();
+      }, 100);
     }
   };
 
   const clearChat = () => {
     setMessages([]);
+    // Stop any current speech when clearing chat
+    if (window.speechSynthesis.speaking) {
+      window.speechSynthesis.cancel();
+      setIsSpeaking(false);
+    }
   };
 
   const getStatusColor = (status) => {
@@ -235,6 +378,24 @@ function App() {
             >
               {isDarkMode ? '☀️' : '🌙'}
             </button>
+            {speechSynthesisSupported && (
+              <button 
+                className="auto-read-toggle-button" 
+                onClick={toggleAutoRead}
+                title={`${autoReadResponses ? 'Disable' : 'Enable'} auto-read responses`}
+              >
+                {autoReadResponses ? '🔊' : '🔇'}
+              </button>
+            )}
+            {isSpeaking && (
+              <button 
+                className="stop-speaking-button" 
+                onClick={stopSpeaking}
+                title="Stop speaking"
+              >
+                🛑
+              </button>
+            )}
             <button className="clear-button" onClick={clearChat}>
               Clear Chat
             </button>
@@ -250,8 +411,14 @@ function App() {
           {messages.length === 0 ? (
             <div className="welcome-message">
               <h2>Welcome to My GPT!</h2>
-              <p>Start a conversation by typing your message below.</p>
+              <p>Start a conversation by typing your message below{speechSupported ? ' or click the microphone to speak' : ''}.</p>
               <p className="memory-notice">🧠 I'll remember our conversation history to provide better, contextual responses!</p>
+              {speechSupported && (
+                <p className="voice-notice">🎤 Voice input is available - click the microphone button to speak your questions!</p>
+              )}
+              {speechSynthesisSupported && (
+                <p className="speech-notice">🔊 Text-to-speech is available - toggle the speaker button to auto-read responses!</p>
+              )}
             </div>
           ) : (
             messages.map((message) => (
@@ -287,6 +454,18 @@ function App() {
                       </small>
                     </div>
                   )}
+                  {message.type === 'assistant' && message.complete && speechSynthesisSupported && (
+                    <div className="message-actions">
+                      <button 
+                        className="speak-button" 
+                        onClick={() => speakText(message.content)}
+                        disabled={isSpeaking}
+                        title="Read this message aloud"
+                      >
+                        {isSpeaking ? '🔊' : '🎧'}
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             ))
@@ -299,6 +478,7 @@ function App() {
         <form onSubmit={sendMessage} className="input-form">
           <div className="input-container">
             <input
+              ref={inputRef}
               type="text"
               value={inputMessage}
               onChange={(e) => setInputMessage(e.target.value)}
@@ -306,6 +486,17 @@ function App() {
               disabled={isLoading}
               className="message-input"
             />
+            {speechSupported && (
+              <button 
+                type="button"
+                onClick={startVoiceRecognition}
+                disabled={isLoading || isListening}
+                className={`voice-button ${isListening ? 'listening' : ''}`}
+                title={isListening ? 'Listening...' : 'Click to speak'}
+              >
+                {isListening ? '🎙️' : '🎤'}
+              </button>
+            )}
             <button 
               type="submit" 
               disabled={isLoading || !inputMessage.trim()}
