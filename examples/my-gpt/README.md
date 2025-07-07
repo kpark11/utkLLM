@@ -375,6 +375,26 @@ For production deployment:
 ssh-keygen -t rsa -b 4096 -C "github-actions-deploy" -f id_rsa_github -N ""
 ```
 
+- To run mannually
+```bash
+   docker stop my-gpt-backend my-gpt-frontend
+   docker rm my-gpt-backend my-gpt-frontend
+
+   docker run -d \
+      --name my-gpt-backend \
+      -p 8002:8000 \
+      --restart unless-stopped \
+      ilabutk/my-gpt-backend:latest
+   
+
+   docker run -d \
+      --name my-gpt-frontend \
+      -p 3001:3000 \
+      -e REACT_APP_BACKEND_URL=http://viridian.ise.utk.edu:8002 \
+      --restart unless-stopped \
+      ilabutk/my-gpt-frontend:latest   
+```
+
 ## Contributing
 
 1. Fork the repository

@@ -27,12 +27,9 @@ services:
       target: production
     container_name: my-gpt-frontend
     ports:
-      - "3000:3000"
+      - "3000:80"
     environment:
       - REACT_APP_BACKEND_URL=http://localhost:8000
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
     networks:
       - my-gpt-network
 

@@ -17,7 +17,16 @@ FROM base as test
 RUN echo "Running frontend tests..."
 RUN npm run test -- --coverage --watchAll=false
 
+# Build stage
+FROM base as build
+RUN npm run build
+
 # Production stage
-FROM base as production
-EXPOSE 3000
-CMD ["npm", "start"]
+FROM nginx:alpine as production
+COPY --from=build /app/build /usr/share/nginx/html
+
+# Copy custom nginx configuration
+COPY nginx.conf /etc/nginx/nginx.conf
+
+EXPOSE 80
+CMD ["nginx", "-g", "daemon off;"]
