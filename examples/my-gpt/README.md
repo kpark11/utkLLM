@@ -367,6 +367,14 @@ For production deployment:
 3. **Use a reverse proxy** like Nginx for SSL termination
 4. **Configure proper logging** and monitoring
 
+## Use GitHub Workflow
+
+- Note to create production server ssh-key
+```bash
+# run on viridian server
+ssh-keygen -t rsa -b 4096 -C "github-actions-deploy" -f id_rsa_github -N ""
+```
+
 ## Contributing
 
 1. Fork the repository

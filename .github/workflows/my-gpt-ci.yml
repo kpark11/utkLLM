@@ -14,6 +14,10 @@ on:
 env:
   DOCKER_REGISTRY: docker.io
   DOCKER_USERNAME: ilabutk
+  PROD_HOST: viridian.ise.utk.edu
+  PROD_BACKEND_PORT: 8001
+  PROD_FRONTEND_PORT: 3001
+  REACT_APP_BACKEND_URL: http://viridian.ise.utk.edu:8001
 
 jobs:
   test:
@@ -103,3 +107,60 @@ jobs:
         # Cleanup
         docker stop test-backend test-frontend
         docker rm test-backend test-frontend
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    
+    steps:
+    - name: Deploy to production server
+      uses: appleboy/ssh-action@v1.0.3
+      with:
+        host: ${{ env.PROD_HOST }}
+        username: ${{ secrets.PROD_USERNAME }}
+        key: ${{ secrets.PROD_SSH_KEY }}
+        port: 22
+        script: |
+          # Log in to Docker Hub on production server
+          echo "${{ secrets.DOCKER_PASSWORD }}" | docker login ${{ env.DOCKER_REGISTRY }} -u ${{ env.DOCKER_USERNAME }} --password-stdin
+          
+          # Stop and remove existing containers
+          docker stop my-gpt-backend my-gpt-frontend 2>/dev/null || true
+          docker rm my-gpt-backend my-gpt-frontend 2>/dev/null || true
+          
+          # Pull latest images
+          docker pull ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-backend:latest
+          docker pull ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-frontend:latest
+          
+          # Start backend container
+          docker run -d \
+            --name my-gpt-backend \
+            -p ${{ env.PROD_BACKEND_PORT }}:8001 \
+            --restart unless-stopped \
+            ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-backend:latest
+          
+          # Wait for backend to be ready
+          sleep 5
+          
+          # Start frontend container
+          docker run -d \
+            --name my-gpt-frontend \
+            -p ${{ env.PROD_FRONTEND_PORT }}:3001 \
+            -e REACT_APP_BACKEND_URL=${{ env.REACT_APP_BACKEND_URL }} \
+            --restart unless-stopped \
+            ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-frontend:latest
+          
+          # Verify deployment
+          echo "Checking backend health..."
+          curl -f http://localhost:${{ env.PROD_BACKEND_PORT }}/health || exit 1
+          
+          echo "Deployment successful!"
+          echo "Backend running on port ${{ env.PROD_BACKEND_PORT }}"
+          echo "Frontend running on port ${{ env.PROD_FRONTEND_PORT }}"
+          
+          # Clean up old images
+          docker image prune -f
+          
+          # Logout from Docker Hub for security
+          docker logout ${{ env.DOCKER_REGISTRY }}
