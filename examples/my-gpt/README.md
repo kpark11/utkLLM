@@ -371,10 +371,16 @@ For production deployment:
 
 - Note to create production server ssh-key
 ```bash
-# run on viridian server
-# ssh-keygen -t rsa -b 4096 -C "github-actions-deploy" -f id_rsa_github -N ""
+   # On your local machine
+   ssh-keygen -t rsa -b 4096 -C "github-actions-deploy" -f ~/.ssh/deploy_key
 
-Find it under ~/.ssh/
+   # Copy public key to production server
+   ssh-copy-id -i ~/.ssh/deploy_key.pub xli27@viridian.ise.utk.edu
+
+   # Add the private key content to GitHub secret PROD_SSH_KEY
+   cat ~/.ssh/deploy_key
+
+   Find it under ~/.ssh/
 ```
 
 - To run mannually
