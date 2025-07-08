@@ -20,7 +20,7 @@ env:
   REACT_APP_BACKEND_URL: http://viridian.ise.utk.edu:8002
 
 jobs:
-  test:
+  mygpt-test:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -54,8 +54,8 @@ jobs:
         docker compose -f docker-compose.test.yml down -v || true
         docker system prune -f || true
 
-  build:
-    needs: test
+  mygpt-build:
+    needs: mygpt-test
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     defaults:
@@ -108,8 +108,8 @@ jobs:
         docker stop test-backend test-frontend
         docker rm test-backend test-frontend
 
-  deploy:
-    needs: build
+  mygpt-deploy:
+    needs: mygpt-build
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     
