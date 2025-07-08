@@ -1,6 +1,27 @@
 # Wit.ai Text-to-Speech App
 
+[![Tests](https://github.com/your-username/witai-tts/workflows/Tests/badge.svg)](https://github.com/your-username/witai-tts/actions)
+[![Coverage](https://img.shields.io/badge/coverage-84%25-green.svg)](./htmlcov/index.html)
+[![Python](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://python.org)
+
 A modern web application that converts text to natural-sounding speech using the Wit.ai API with dynamic voice discovery and comprehensive error handling.
+
+## Table of Contents
+
+- [Features](#features)
+- [Setup](#setup)
+  - [Quick Start](#quick-start-recommended)
+  - [Manual Setup](#manual-setup)
+- [Usage](#usage)
+- [Voice Categories](#voice-categories)
+- [Audio Formats](#audio-formats)
+- [Troubleshooting](#troubleshooting)
+- [API Information](#api-information)
+- [Technical Architecture](#technical-architecture)
+- [Development](#development)
+  - [Testing](#testing)
+- [Contributing](#contributing)
+- [License](#license)
 
 ## Features
 
@@ -14,6 +35,8 @@ A modern web application that converts text to natural-sounding speech using the
 - 🔧 **Built-in Debug Tools** for troubleshooting
 - 📊 **Detailed Error Logging** for development
 - 🔄 **Automatic Fallback** for reliability
+- 🧪 **Comprehensive Test Suite** (46 tests, 84% coverage)
+- 🚀 **CI/CD Ready** with GitHub Actions
 
 ## Setup
 
@@ -143,13 +166,24 @@ The app provides detailed console logging for development:
 witai/
 ├── app.py              # Flask backend server
 ├── requirements.txt    # Python dependencies  
+├── test-requirements.txt # Testing dependencies
 ├── .env               # Your Wit.ai token (private)
 ├── .env.example       # Example environment file
 ├── README.md          # This documentation
+├── TESTING.md         # Detailed testing guide
+├── pytest.ini        # Test configuration
 ├── run.sh             # Quick start script (Linux/macOS)
 ├── run.bat            # Quick start script (Windows)
-└── templates/
-    └── index.html     # Web interface
+├── run_tests.sh       # Test runner script
+├── .github/workflows/ # CI/CD configuration
+├── templates/
+│   └── index.html     # Web interface
+└── tests/             # Comprehensive test suite
+    ├── test_app.py    # Main endpoint tests
+    ├── test_voice_processing.py # Voice/audio tests
+    ├── test_edge_cases.py # Edge case tests
+    ├── test_integration.py # Integration tests
+    └── conftest.py    # Test fixtures
 ```
 
 ## Development
@@ -192,13 +226,72 @@ curl -XPOST 'https://api.wit.ai/synthesize?v=20240304' \
     -o test.wav
 ```
 
+### Testing
+
+The application includes comprehensive unit tests with 84% code coverage.
+
+#### Quick Testing
+```bash
+# Run all tests
+./run_tests.sh
+
+# Run with coverage report
+./run_tests.sh --coverage
+
+# Run with HTML coverage report
+./run_tests.sh --coverage --html
+
+# Run specific test
+./run_tests.sh --test test_app.py
+
+# Get help with all options
+./run_tests.sh --help
+```
+
+#### Test Features
+- **46 total tests** across 4 test modules
+- **84% code coverage** with detailed reporting
+- Complete API mocking (no real API calls needed)
+- Edge case and error condition testing
+- Integration tests for full workflows
+- Unicode and special character support testing
+- Continuous Integration with GitHub Actions
+- Cross-platform test runner script
+
+#### Test Structure
+```
+tests/
+├── test_app.py              # Main endpoint tests
+├── test_voice_processing.py # Voice and audio processing
+├── test_edge_cases.py       # Edge cases and errors
+├── test_integration.py      # Integration workflows
+└── conftest.py             # Test fixtures
+```
+
+#### Manual Testing
+```bash
+# Install test dependencies
+pip install -r test-requirements.txt
+
+# Run tests with pytest
+python -m pytest tests/ --cov=app --cov-report=html
+
+# View coverage report
+open htmlcov/index.html
+```
+
+For detailed testing information, see [TESTING.md](TESTING.md).
+
 ## Contributing
 
 1. Fork the repository
 2. Create a feature branch
 3. Make your changes
-4. Test thoroughly using the debug tools
-5. Submit a pull request
+4. **Run the test suite**: `./run_tests.sh --coverage`
+5. Test thoroughly using the debug tools
+6. Submit a pull request
+
+All pull requests should maintain or improve the current test coverage (84%+).
 
 ## License
 
