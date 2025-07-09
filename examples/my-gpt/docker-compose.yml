@@ -6,6 +6,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
       target: production
+    platform: linux/amd64
     container_name: my-gpt-backend
     ports:
       - "8000:8000"
@@ -13,6 +14,11 @@ services:
       - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://viridian.ise.utk.edu:11434}
       - LLM_MODEL=${LLM_MODEL:-llama3}
       - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000,http://localhost:3001,http://localhost:3002,http://viridian.ise.utk.edu:3002}
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - AZURE_SPEECH_KEY=${AZURE_SPEECH_KEY}
+      - AZURE_SPEECH_REGION=${AZURE_SPEECH_REGION:-eastus}
+      - ELEVENLABS_API_KEY=${ELEVENLABS_API_KEY}
     volumes:
       - ./backend:/app
     depends_on:
@@ -25,6 +31,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       target: production
+    platform: linux/amd64
     container_name: my-gpt-frontend
     ports:
       - "3000:80"
@@ -39,6 +46,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
       target: test
+    platform: linux/amd64
     container_name: my-gpt-backend-test
     environment:
       - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://viridian.ise.utk.edu:11434}
@@ -55,6 +63,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       target: test
+    platform: linux/amd64
     container_name: my-gpt-frontend-test
     volumes:
       - ./frontend:/app

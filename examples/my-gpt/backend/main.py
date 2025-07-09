@@ -1,11 +1,17 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, Response
 from pydantic import BaseModel
 from typing import Optional
 import json
+import os
+from dotenv import load_dotenv
 from logger_config import logger
 from ollama_service import ollama_service
+from tts_service import tts_service, OpenAITTSRequest, AzureTTSRequest, ElevenLabsTTSRequest
+
+# Load environment variables from .env file
+load_dotenv()
 
 # Configure logging
 app_logger = logger.getChild('main')
@@ -20,9 +26,11 @@ app = FastAPI(
 )
 
 # Configure CORS
+cors_origins = os.getenv("CORS_ORIGINS", "http://localhost:3000,http://localhost:3001,http://localhost:3002,http://viridian.ise.utk.edu:3002").split(",")
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://localhost:3001", "http://localhost:3002", "http://viridian.ise.utk.edu:3002"],  # React app
+    allow_origins=cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -182,6 +190,90 @@ async def get_models():
         "current_model": ollama_service.LLM_MODEL,
         "base_url": ollama_service.OLLAMA_BASE_URL
     }
+
+@app.get("/tts/providers", tags=["TTS"])
+async def get_tts_providers():
+    """Get available TTS providers"""
+    app_logger.info("TTS providers requested")
+    return tts_service.get_available_providers()
+
+@app.get("/tts/voices", tags=["TTS"])
+async def get_tts_voices():
+    """Get available voice options for each provider"""
+    app_logger.info("TTS voices requested")
+    return tts_service.get_voice_options()
+
+@app.post("/tts/openai/generate", tags=["TTS"])
+async def tts_openai_generate(request: OpenAITTSRequest):
+    """Generate speech using OpenAI TTS API"""
+    try:
+        app_logger.info(f"Received OpenAI TTS request for text: {request.text[:50]}...")
+        
+        # Generate speech using OpenAI TTS
+        audio_bytes = await tts_service.generate_openai_speech(request)
+        
+        app_logger.info(f"OpenAI TTS response generated: {len(audio_bytes)} bytes")
+        
+        return Response(
+            content=audio_bytes,
+            media_type="audio/mpeg",
+            headers={
+                "Content-Disposition": 'inline; filename="speech.mp3"',
+                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Allow-Headers": "*",
+            }
+        )
+    except Exception as e:
+        app_logger.error(f"Error in OpenAI TTS endpoint: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"OpenAI TTS error: {str(e)}")
+
+@app.post("/tts/azure/generate", tags=["TTS"])
+async def tts_azure_generate(request: AzureTTSRequest):
+    """Generate speech using Azure Cognitive Services"""
+    try:
+        app_logger.info(f"Received Azure TTS request for text: {request.text[:50]}...")
+        
+        # Generate speech using Azure TTS
+        audio_bytes = await tts_service.generate_azure_speech(request)
+        
+        app_logger.info(f"Azure TTS response generated: {len(audio_bytes)} bytes")
+        
+        return Response(
+            content=audio_bytes,
+            media_type="audio/mpeg",
+            headers={
+                "Content-Disposition": 'inline; filename="speech.mp3"',
+                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Allow-Headers": "*",
+            }
+        )
+    except Exception as e:
+        app_logger.error(f"Error in Azure TTS endpoint: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Azure TTS error: {str(e)}")
+
+@app.post("/tts/elevenlabs/generate", tags=["TTS"])
+async def tts_elevenlabs_generate(request: ElevenLabsTTSRequest):
+    """Generate speech using ElevenLabs API"""
+    try:
+        app_logger.info(f"Received ElevenLabs TTS request for text: {request.text[:50]}...")
+        
+        # Generate speech using ElevenLabs TTS
+        audio_bytes = await tts_service.generate_elevenlabs_speech(request)
+        
+        app_logger.info(f"ElevenLabs TTS response generated: {len(audio_bytes)} bytes")
+        
+        return Response(
+            content=audio_bytes,
+            media_type="audio/mpeg",
+            headers={
+                "Content-Disposition": 'inline; filename="speech.mp3"',
+                "Access-Control-Allow-Origin": "*",
+                "Access-Control-Allow-Headers": "*",
+            }
+        )
+    except Exception as e:
+        app_logger.error(f"Error in ElevenLabs TTS endpoint: {str(e)}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"ElevenLabs TTS error: {str(e)}")
 
 if __name__ == "__main__":
     import uvicorn

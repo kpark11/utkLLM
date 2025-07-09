@@ -515,5 +515,56 @@ class TestRequestModels:
         assert response.error is None
 
 
+class TestTTS:
+    def setup_method(self):
+        self.client = TestClient(app)
+
+    def test_tts_providers(self):
+        response = self.client.get("/tts/providers")
+        assert response.status_code == 200
+        data = response.json()
+        assert isinstance(data, dict)
+        assert "browser" in data
+
+    def test_tts_voices(self):
+        response = self.client.get("/tts/voices")
+        assert response.status_code == 200
+        data = response.json()
+        assert isinstance(data, dict)
+
+    @patch("main.tts_service.generate_openai_speech", return_value=b"FAKEAUDIO")
+    def test_tts_openai_generate(self, mock_generate):
+        response = self.client.post("/tts/openai/generate", json={
+            "text": "Hello world",
+            "voice": "nova",
+            "model": "tts-1-hd",
+            "speed": 1.0
+        })
+        assert response.status_code == 200
+        assert response.content == b"FAKEAUDIO"
+
+    @patch("main.tts_service.generate_azure_speech", return_value=b"FAKEAUDIO")
+    def test_tts_azure_generate(self, mock_generate):
+        response = self.client.post("/tts/azure/generate", json={
+            "text": "Hello world",
+            "voice": "en-US-JennyNeural",
+            "rate": "medium",
+            "pitch": "medium"
+        })
+        assert response.status_code == 200
+        assert response.content == b"FAKEAUDIO"
+
+    @patch("main.tts_service.generate_elevenlabs_speech", return_value=b"FAKEAUDIO")
+    def test_tts_elevenlabs_generate(self, mock_generate):
+        response = self.client.post("/tts/elevenlabs/generate", json={
+            "text": "Hello world",
+            "voice_id": "EXAVITQu4vr4xnSDxMaL",
+            "model_id": "eleven_turbo_v2",
+            "voice_settings": {"stability": 0.5, "similarity_boost": 0.75, "style": 0.5, "use_speaker_boost": True}
+        })
+        assert response.status_code == 200
+        assert response.content == b"FAKEAUDIO"
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
