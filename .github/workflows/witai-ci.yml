@@ -124,7 +124,7 @@ jobs:
         script: |
           set -e
           echo "🚀 Starting deployment of version ${{ needs.test-witai.outputs.version }}"
-          echo "${{ secrets.DOCKER_PASSWORD }}" | docker login -u $DOCKER_USERNAME --password-stdin
+          echo "${{ secrets.DOCKER_PASSWORD }}" | docker login -u $DOCKER_USERNAME --password-stdin || true
           docker pull $DOCKER_IMAGE
           docker pull ilabutk/witai-app:latest
           CURRENT_WITAI=$(docker inspect witai-app --format='{{.Config.Image}}' 2>/dev/null || echo "none")

@@ -219,7 +219,7 @@ jobs:
           #       Example: add -v /path/to/.env.prod:/app/.env to your docker run commands if needed.
           
           # Log in to Docker Hub on production server
-          echo "${{ secrets.DOCKER_PASSWORD }}" | docker login ${{ env.DOCKER_REGISTRY }} -u ${{ env.DOCKER_USERNAME }} --password-stdin
+          echo "${{ secrets.DOCKER_PASSWORD }}" | docker login ${{ env.DOCKER_REGISTRY }} -u ${{ env.DOCKER_USERNAME }} --password-stdin || true
           
           # Pull the specific versioned images
           echo "📥 Pulling versioned images..."
