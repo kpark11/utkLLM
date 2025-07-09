@@ -58,6 +58,10 @@ jobs:
     needs: mygpt-test
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      backend-image: ${{ steps.version.outputs.backend-image }}
+      frontend-image: ${{ steps.version.outputs.frontend-image }}
     defaults:
       run:
         working-directory: examples/my-gpt
@@ -65,6 +69,35 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
+      with:
+        fetch-depth: 0  # Fetch full history for proper versioning
+    
+    - name: Generate version
+      id: version
+      run: |
+        # Generate version based on git commit and timestamp
+        SHORT_SHA=$(git rev-parse --short HEAD)
+        TIMESTAMP=$(date +%Y%m%d-%H%M%S)
+        
+        # Check if this is a tagged release
+        if git describe --exact-match --tags HEAD 2>/dev/null; then
+          VERSION=$(git describe --exact-match --tags HEAD)
+          echo "Using git tag version: $VERSION"
+        else
+          # Generate semantic version: v1.0.0-dev.timestamp.sha
+          VERSION="v1.0.0-dev.${TIMESTAMP}.${SHORT_SHA}"
+          echo "Generated development version: $VERSION"
+        fi
+        
+        # Set outputs
+        echo "version=$VERSION" >> $GITHUB_OUTPUT
+        echo "backend-image=${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-backend:$VERSION" >> $GITHUB_OUTPUT
+        echo "frontend-image=${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-frontend:$VERSION" >> $GITHUB_OUTPUT
+        
+        # Also output for use in this job
+        echo "VERSION=$VERSION" >> $GITHUB_ENV
+        echo "BACKEND_IMAGE=${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-backend:$VERSION" >> $GITHUB_ENV
+        echo "FRONTEND_IMAGE=${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-frontend:$VERSION" >> $GITHUB_ENV
     
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@v3
@@ -76,27 +109,44 @@ jobs:
         username: ${{ env.DOCKER_USERNAME }}
         password: ${{ secrets.DOCKER_PASSWORD }}
     
-    - name: Build backend image
+    - name: Build and tag backend image
       run: |
-        docker build -t my-gpt-backend:latest -t ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-backend:latest ./backend --target production
+        echo "Building backend with version: $VERSION"
+        docker build \
+          -t my-gpt-backend:$VERSION \
+          -t my-gpt-backend:latest \
+          -t ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-backend:$VERSION \
+          -t ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-backend:latest \
+          ./backend --target production
     
-    - name: Build frontend image
+    - name: Build and tag frontend image
       run: |
-        docker build -t my-gpt-frontend:latest -t ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-frontend:latest ./frontend --target production
+        echo "Building frontend with version: $VERSION"
+        docker build \
+          -t my-gpt-frontend:$VERSION \
+          -t my-gpt-frontend:latest \
+          -t ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-frontend:$VERSION \
+          -t ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-frontend:latest \
+          ./frontend --target production
     
-    - name: Push backend image to Docker Hub
+    - name: Push backend images
       run: |
+        echo "Pushing backend images..."
+        docker push ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-backend:$VERSION
         docker push ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-backend:latest
     
-    - name: Push frontend image to Docker Hub
+    - name: Push frontend images
       run: |
+        echo "Pushing frontend images..."
+        docker push ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-frontend:$VERSION
         docker push ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-frontend:latest
     
     - name: Test production builds
       run: |
-        # Test that the images can start successfully
-        docker run -d --name test-backend -p 8001:8000 ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-backend:latest
-        docker run -d --name test-frontend -p 3001:80 ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-frontend:latest
+        echo "Testing production builds with version: $VERSION"
+        # Test that the versioned images can start successfully
+        docker run -d --name test-backend -p 8001:8000 ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-backend:$VERSION
+        docker run -d --name test-frontend -p 3001:80 ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-frontend:$VERSION
         
         # Wait a bit for services to start
         sleep 10
@@ -107,6 +157,15 @@ jobs:
         # Cleanup
         docker stop test-backend test-frontend
         docker rm test-backend test-frontend
+    
+    - name: Create deployment summary
+      run: |
+        echo "## 🚀 Build Summary" >> $GITHUB_STEP_SUMMARY
+        echo "- **Version**: \`$VERSION\`" >> $GITHUB_STEP_SUMMARY
+        echo "- **Backend Image**: \`${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-backend:$VERSION\`" >> $GITHUB_STEP_SUMMARY
+        echo "- **Frontend Image**: \`${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-frontend:$VERSION\`" >> $GITHUB_STEP_SUMMARY
+        echo "- **Commit**: \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
+        echo "- **Branch**: \`${{ github.ref_name }}\`" >> $GITHUB_STEP_SUMMARY
 
   mygpt-deploy:
     needs: mygpt-build
@@ -114,9 +173,12 @@ jobs:
     if: github.ref == 'refs/heads/main'
     
     steps:
-    - name: Debug SSH connection
+    - name: Debug SSH connection and deployment info
       run: |
-        echo "Testing SSH connection to ${{ env.PROD_HOST }}"
+        echo "🚀 Deploying version: ${{ needs.mygpt-build.outputs.version }}"
+        echo "📦 Backend image: ${{ needs.mygpt-build.outputs.backend-image }}"
+        echo "📦 Frontend image: ${{ needs.mygpt-build.outputs.frontend-image }}"
+        echo "🔗 Testing SSH connection to ${{ env.PROD_HOST }}"
         ssh-keyscan -H ${{ env.PROD_HOST }} >> ~/.ssh/known_hosts || true
     
     - name: Deploy to production server
@@ -126,50 +188,120 @@ jobs:
         username: ${{ secrets.PROD_USERNAME }}
         key: ${{ secrets.PROD_SSH_KEY }}
         port: 22
+        timeout: 60s
+        command_timeout: 15m
         script: |
+          set -e  # Exit on any error
+          
+          echo "🚀 Starting deployment of version ${{ needs.mygpt-build.outputs.version }}"
+          
           # Log in to Docker Hub on production server
           echo "${{ secrets.DOCKER_PASSWORD }}" | docker login ${{ env.DOCKER_REGISTRY }} -u ${{ env.DOCKER_USERNAME }} --password-stdin
           
-          # Stop and remove existing containers
-          docker stop my-gpt-backend my-gpt-frontend 2>/dev/null || true
-          docker rm my-gpt-backend my-gpt-frontend 2>/dev/null || true
+          # Pull the specific versioned images
+          echo "📥 Pulling versioned images..."
+          docker pull ${{ needs.mygpt-build.outputs.backend-image }}
+          docker pull ${{ needs.mygpt-build.outputs.frontend-image }}
           
-          # Pull latest images
+          # Also pull latest for rollback capability
           docker pull ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-backend:latest
           docker pull ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-frontend:latest
           
-          # Start backend container
+          # Store current running versions for potential rollback
+          CURRENT_BACKEND=$(docker inspect my-gpt-backend --format='{{.Config.Image}}' 2>/dev/null || echo "none")
+          CURRENT_FRONTEND=$(docker inspect my-gpt-frontend --format='{{.Config.Image}}' 2>/dev/null || echo "none")
+          echo "📋 Current backend: $CURRENT_BACKEND"
+          echo "📋 Current frontend: $CURRENT_FRONTEND"
+          
+          # Create deployment backup info
+          echo "backend=$CURRENT_BACKEND" > /tmp/my-gpt-rollback.env
+          echo "frontend=$CURRENT_FRONTEND" >> /tmp/my-gpt-rollback.env
+          echo "version=${{ needs.mygpt-build.outputs.version }}" >> /tmp/my-gpt-rollback.env
+          echo "deployed_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> /tmp/my-gpt-rollback.env
+          
+          # Stop existing containers gracefully
+          echo "🛑 Stopping existing containers..."
+          if docker ps | grep -q my-gpt-backend; then
+            docker stop my-gpt-backend --time=30
+          fi
+          if docker ps | grep -q my-gpt-frontend; then
+            docker stop my-gpt-frontend --time=30
+          fi
+          
+          # Remove old containers
+          docker rm my-gpt-backend my-gpt-frontend 2>/dev/null || true
+          
+          # Start backend container with new version
+          echo "🏗️ Starting backend with version ${{ needs.mygpt-build.outputs.version }}"
           docker run -d \
             --name my-gpt-backend \
             -p ${{ env.PROD_BACKEND_PORT }}:8000 \
             --restart unless-stopped \
-            ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-backend:latest
+            --label "version=${{ needs.mygpt-build.outputs.version }}" \
+            --label "deployed_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            ${{ needs.mygpt-build.outputs.backend-image }}
           
-          # Wait for backend to be ready
-          sleep 5
-
-          # Stop and remove existing frontend container if it exists
-          docker stop my-gpt-frontend 2>/dev/null || true
-          docker rm my-gpt-frontend 2>/dev/null || true
+          # Wait for backend to be healthy
+          echo "⏳ Waiting for backend to be ready..."
+          for i in {1..30}; do
+            if curl -f http://localhost:${{ env.PROD_BACKEND_PORT }}/health >/dev/null 2>&1; then
+              echo "✅ Backend is healthy"
+              break
+            fi
+            if [ $i -eq 30 ]; then
+              echo "❌ Backend health check failed after 30 attempts"
+              docker logs my-gpt-backend --tail 50
+              exit 1
+            fi
+            sleep 2
+          done
           
-          # Start frontend container
+          # Start frontend container with new version
+          echo "🏗️ Starting frontend with version ${{ needs.mygpt-build.outputs.version }}"
           docker run -d \
             --name my-gpt-frontend \
             -p ${{ env.PROD_FRONTEND_PORT }}:80 \
             -e REACT_APP_BACKEND_URL=${{ env.REACT_APP_BACKEND_URL }} \
             --restart unless-stopped \
-            ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-frontend:latest
+            --label "version=${{ needs.mygpt-build.outputs.version }}" \
+            --label "deployed_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            ${{ needs.mygpt-build.outputs.frontend-image }}
           
-          # Verify deployment
-          echo "Checking backend health..."
+          # Final health check
+          echo "🔍 Final deployment verification..."
+          sleep 10
           curl -f http://localhost:${{ env.PROD_BACKEND_PORT }}/health || exit 1
           
-          echo "Deployment successful!"
-          echo "Backend running on port ${{ env.PROD_BACKEND_PORT }}"
-          echo "Frontend running on port ${{ env.PROD_FRONTEND_PORT }}"
+          echo "✅ Deployment successful!"
+          echo "📊 Deployment Summary:"
+          echo "   Version: ${{ needs.mygpt-build.outputs.version }}"
+          echo "   Backend: running on port ${{ env.PROD_BACKEND_PORT }}"
+          echo "   Frontend: running on port ${{ env.PROD_FRONTEND_PORT }}"
+          echo "   Deployed at: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           
-          # Clean up old images
-          docker image prune -f
+          # Clean up old images (keep last 3 versions)
+          echo "🧹 Cleaning up old images..."
+          docker images ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-backend --format "table {{.Tag}}\t{{.CreatedAt}}" | grep -v "TAG\|latest" | sort -k2 -r | tail -n +4 | awk '{print $1}' | xargs -I {} docker rmi ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-backend:{} 2>/dev/null || true
+          docker images ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-frontend --format "table {{.Tag}}\t{{.CreatedAt}}" | grep -v "TAG\|latest" | sort -k2 -r | tail -n +4 | awk '{print $1}' | xargs -I {} docker rmi ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-frontend:{} 2>/dev/null || true
           
           # Logout from Docker Hub for security
           docker logout ${{ env.DOCKER_REGISTRY }}
+    
+    - name: Create deployment summary
+      if: always()
+      run: |
+        echo "## 🚀 Deployment Summary" >> $GITHUB_STEP_SUMMARY
+        echo "- **Status**: ${{ job.status == 'success' && '✅ Success' || '❌ Failed' }}" >> $GITHUB_STEP_SUMMARY
+        echo "- **Version Deployed**: \`${{ needs.mygpt-build.outputs.version }}\`" >> $GITHUB_STEP_SUMMARY
+        echo "- **Backend URL**: http://${{ env.PROD_HOST }}:${{ env.PROD_BACKEND_PORT }}" >> $GITHUB_STEP_SUMMARY
+        echo "- **Frontend URL**: http://${{ env.PROD_HOST }}:${{ env.PROD_FRONTEND_PORT }}" >> $GITHUB_STEP_SUMMARY
+        echo "- **Deployment Time**: $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "### Rollback Information" >> $GITHUB_STEP_SUMMARY
+        echo "If rollback is needed, use the previous images or run:" >> $GITHUB_STEP_SUMMARY
+        echo "\`\`\`bash" >> $GITHUB_STEP_SUMMARY
+        echo "# Deploy latest stable version" >> $GITHUB_STEP_SUMMARY
+        echo "docker stop my-gpt-backend my-gpt-frontend" >> $GITHUB_STEP_SUMMARY
+        echo "docker run -d --name my-gpt-backend -p ${{ env.PROD_BACKEND_PORT }}:8000 --restart unless-stopped ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-backend:latest" >> $GITHUB_STEP_SUMMARY
+        echo "docker run -d --name my-gpt-frontend -p ${{ env.PROD_FRONTEND_PORT }}:80 --restart unless-stopped ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-frontend:latest" >> $GITHUB_STEP_SUMMARY
+        echo "\`\`\`" >> $GITHUB_STEP_SUMMARY

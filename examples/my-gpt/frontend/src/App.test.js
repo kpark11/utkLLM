@@ -176,6 +176,27 @@ beforeEach(() => {
   if (mockSpeechSynthesisUtterance.mockClear) {
     mockSpeechSynthesisUtterance.mockClear();
   }
+  
+  // Add a default global fetch mock for TTS endpoints
+  global.fetch.mockImplementation((url, ...args) => {
+    if (url && url.includes('/api/tts/providers')) {
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ providers: ['browser'] }),
+      });
+    }
+    if (url && url.includes('/api/tts/voices')) {
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ voices: [] }),
+      });
+    }
+    // fallback for other endpoints
+    return Promise.resolve({
+      ok: true,
+      json: () => Promise.resolve({}),
+    });
+  });
 });
 
 afterEach(() => {
@@ -301,6 +322,8 @@ describe('App Component', () => {
 
       global.fetch.mockResolvedValueOnce({
         ok: true,
+        status: 200,
+        headers: { get: () => null },
         body: {
           getReader: () => mockReader
         }
@@ -334,6 +357,8 @@ describe('App Component', () => {
 
       global.fetch.mockResolvedValueOnce({
         ok: true,
+        status: 200,
+        headers: { get: () => null },
         body: {
           getReader: () => mockReader
         }
@@ -364,6 +389,8 @@ describe('App Component', () => {
 
       global.fetch.mockResolvedValueOnce({
         ok: true,
+        status: 200,
+        headers: { get: () => null },
         body: {
           getReader: () => mockReader
         }
@@ -403,13 +430,14 @@ describe('App Component', () => {
 
       global.fetch.mockResolvedValueOnce({
         ok: true,
+        status: 200,
+        headers: { get: () => null },
         body: {
           getReader: () => mockReader
         }
       });
 
-      // Use userEvent directly instead of setup() for older version
-      render(<App />);
+      const { container } = render(<App />);
 
       const input = screen.getByPlaceholderText('Type your message here...');
       await userEvent.type(input, 'Hi');
@@ -417,9 +445,11 @@ describe('App Component', () => {
       const sendButton = screen.getByRole('button', { name: /send/i });
       fireEvent.click(sendButton);
 
+      // Wait for assistant label and full message (robust to split text)
+      const assistantLabel = await screen.findByText('Assistant');
+      expect(assistantLabel).toBeInTheDocument();
       await waitFor(() => {
-        expect(screen.getByText('Assistant')).toBeInTheDocument();
-        expect(screen.getByText('Hello there!')).toBeInTheDocument();
+        expect(container.textContent).toContain('Hello there!');
       });
 
       // Check metadata is displayed
@@ -441,13 +471,14 @@ describe('App Component', () => {
 
       global.fetch.mockResolvedValueOnce({
         ok: true,
+        status: 200,
+        headers: { get: () => null },
         body: {
           getReader: () => mockReader
         }
       });
 
-      // Use userEvent directly instead of setup() for older version
-      render(<App />);
+      const { container } = render(<App />);
 
       const input = screen.getByPlaceholderText('Type your message here...');
       await userEvent.type(input, 'Hello');
@@ -455,17 +486,18 @@ describe('App Component', () => {
       const sendButton = screen.getByRole('button', { name: /send/i });
       fireEvent.click(sendButton);
 
+      // Wait for error label and error message
+      const errorLabel = await screen.findByText('Error');
+      expect(errorLabel).toBeInTheDocument();
       await waitFor(() => {
-        expect(screen.getByText('Error')).toBeInTheDocument();
-        expect(screen.getByText(/Service unavailable/)).toBeInTheDocument();
+        expect(container.textContent).toContain('Service unavailable');
       });
     });
 
     test('handles network error correctly', async () => {
       global.fetch.mockRejectedValueOnce(new Error('Network error'));
 
-      // Use userEvent directly instead of setup() for older version
-      render(<App />);
+      const { container } = render(<App />);
 
       const input = screen.getByPlaceholderText('Type your message here...');
       await userEvent.type(input, 'Hello');
@@ -473,9 +505,11 @@ describe('App Component', () => {
       const sendButton = screen.getByRole('button', { name: /send/i });
       fireEvent.click(sendButton);
 
+      // Wait for error label and error message
+      const errorLabel = await screen.findByText('Error');
+      expect(errorLabel).toBeInTheDocument();
       await waitFor(() => {
-        expect(screen.getByText('Error')).toBeInTheDocument();
-        expect(screen.getByText(/Network error/)).toBeInTheDocument();
+        expect(container.textContent).toContain('Network error');
       });
     });
   });
@@ -491,6 +525,8 @@ describe('App Component', () => {
 
       global.fetch.mockResolvedValueOnce({
         ok: true,
+        status: 200,
+        headers: { get: () => null },
         body: {
           getReader: () => mockReader
         }
@@ -552,6 +588,8 @@ describe('App Component', () => {
 
       global.fetch.mockResolvedValueOnce({
         ok: true,
+        status: 200,
+        headers: { get: () => null },
         body: {
           getReader: () => mockReader
         }
@@ -585,6 +623,8 @@ describe('App Component', () => {
 
       global.fetch.mockResolvedValueOnce({
         ok: true,
+        status: 200,
+        headers: { get: () => null },
         body: {
           getReader: () => mockReader
         }
@@ -620,6 +660,8 @@ describe('App Component', () => {
 
       global.fetch.mockResolvedValueOnce({
         ok: true,
+        status: 200,
+        headers: { get: () => null },
         body: {
           getReader: () => mockReader
         }
@@ -696,23 +738,25 @@ describe('App Component', () => {
 
       global.fetch.mockResolvedValueOnce({
         ok: true,
+        status: 200,
+        headers: { get: () => null },
         body: {
           getReader: () => mockReader
         }
       });
 
-      render(<App />);
-      
+      const { container } = render(<App />);
       const input = screen.getByPlaceholderText('Type your message here...');
       const sendButton = screen.getByRole('button', { name: /send/i });
-      
       await userEvent.type(input, 'Hello');
       fireEvent.click(sendButton);
 
+      // Wait for the full assistant message to appear (robust to split text)
       await waitFor(() => {
-        expect(screen.getByText('Hello world!')).toBeInTheDocument();
+        expect(container.textContent).toContain('Hello world!');
       });
 
+      // Wait for the speaker button to appear
       await waitFor(() => {
         expect(screen.getByTitle('Read this message aloud')).toBeInTheDocument();
       });
@@ -825,6 +869,8 @@ describe('App Component', () => {
 
       global.fetch.mockResolvedValueOnce({
         ok: true,
+        status: 200,
+        headers: { get: () => null },
         body: {
           getReader: () => mockReader
         }
