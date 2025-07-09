@@ -383,10 +383,10 @@ For production deployment:
    # Find it under ~/.ssh/
 ```
 
-- The workflow works: 
+- The workflow works:  | v001
    - Endpoint: http://viridian.ise.utk.edu:3002/ 
 
-- To run mannually
+- To run mannually | v.001
 ```bash
 
    docker build --platform linux/amd64 -t my-gpt-backend:latest -t ilabutk/my-gpt-backend:latest ./backend --target production
@@ -415,6 +415,7 @@ For production deployment:
       --restart unless-stopped \
       ilabutk/my-gpt-frontend:latest   
 ```
+- prod: `m1/m2.viridian.ise.utk.edu`
 
 ## Local CI/CD Simulation with act
 

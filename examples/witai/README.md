@@ -81,6 +81,9 @@ The quick start script will automatically:
 4. **Open your browser:**
    Navigate to `http://localhost:8080`
 
+## Prod:
+- `m3.viridian.ise.utk.edu`
+
 ## Usage
 
 1. Enter your text (max 280 characters)
