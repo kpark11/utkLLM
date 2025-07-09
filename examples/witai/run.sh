@@ -79,12 +79,20 @@ if grep -q "R62TBWRTS2CNDSZUJ3ZPN735KFJEB5ZV\|YOUR_TOKEN_HERE" .env 2>/dev/null;
     echo ""
 fi
 
-echo "🚀 Starting the application..."
-echo ""
-echo "📍 The app will be available at: http://localhost:8080"
-echo "🔧 Use the 'Debug Info' button in the app if you encounter issues"
-echo "🛑 Press Ctrl+C to stop the server"
-echo ""
+# Default to production mode if no argument is given
+MODE=${1:-prod}
 
-# Run the application
-python app.py
+if [ "$MODE" = "prod" ]; then
+    echo "🚀 Starting with Gunicorn (production mode)..."
+    exec gunicorn -w 4 -b 0.0.0.0:8080 app:app
+else
+    echo "🚀 Starting the application..."
+    echo ""
+    echo "📍 The app will be available at: http://localhost:8080"
+    echo "🔧 Use the 'Debug Info' button in the app if you encounter issues"
+    echo "🛑 Press Ctrl+C to stop the server"
+    echo ""
+
+    # Run the application
+    python app.py
+fi

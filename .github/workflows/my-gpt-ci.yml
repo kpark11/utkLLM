@@ -15,9 +15,9 @@ env:
   DOCKER_REGISTRY: docker.io
   DOCKER_USERNAME: ilabutk
   PROD_HOST: viridian.ise.utk.edu
-  PROD_BACKEND_PORT: 8002
-  PROD_FRONTEND_PORT: 3002
-  REACT_APP_BACKEND_URL: http://viridian.ise.utk.edu:8002
+  BACKEND_HOST: m1.viridian.ise.utk.edu
+  FRONTEND_HOST: m2.viridian.ise.utk.edu
+  REACT_APP_BACKEND_URL: https://m1.viridian.ise.utk.edu
 
 jobs:
   mygpt-test:
@@ -258,8 +258,11 @@ jobs:
           echo "🏗️ Starting backend with version ${{ needs.mygpt-build.outputs.version }}"
           docker run -d \
             --name my-gpt-backend \
-            -p ${{ env.PROD_BACKEND_PORT }}:8000 \
             --restart unless-stopped \
+            --network viridian_network \
+            --env "VIRTUAL_HOST=${{ env.BACKEND_HOST }}" \
+            --env "LETSENCRYPT_HOST=${{ env.BACKEND_HOST }}" \
+            --env "LETSENCRYPT_EMAIL=ilab.utk@gmail.com" \
             --label "version=${{ needs.mygpt-build.outputs.version }}" \
             --label "deployed_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             ${{ needs.mygpt-build.outputs.backend-image }}
@@ -267,7 +270,7 @@ jobs:
           # Wait for backend to be healthy
           echo "⏳ Waiting for backend to be ready..."
           for i in {1..30}; do
-            if curl -f http://localhost:${{ env.PROD_BACKEND_PORT }}/health >/dev/null 2>&1; then
+            if curl -f https://${{ env.BACKEND_HOST }}/health >/dev/null 2>&1; then
               echo "✅ Backend is healthy"
               break
             fi
@@ -283,9 +286,11 @@ jobs:
           echo "🏗️ Starting frontend with version ${{ needs.mygpt-build.outputs.version }}"
           docker run -d \
             --name my-gpt-frontend \
-            -p ${{ env.PROD_FRONTEND_PORT }}:80 \
             -e REACT_APP_BACKEND_URL=${{ env.REACT_APP_BACKEND_URL }} \
             --restart unless-stopped \
+            --network viridian_network \
+            --env "VIRTUAL_HOST=${{ env.FRONTEND_HOST }}" \
+            --env "LETSENCRYPT_HOST=${{ env.FRONTEND_HOST }}" \
             --label "version=${{ needs.mygpt-build.outputs.version }}" \
             --label "deployed_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             ${{ needs.mygpt-build.outputs.frontend-image }}
@@ -293,13 +298,13 @@ jobs:
           # Final health check
           echo "🔍 Final deployment verification..."
           sleep 10
-          curl -f http://localhost:${{ env.PROD_BACKEND_PORT }}/health || exit 1
+          curl -f https://${{ env.FRONTEND_HOST }}/health || exit 1
           
           echo "✅ Deployment successful!"
           echo "📊 Deployment Summary:"
           echo "   Version: ${{ needs.mygpt-build.outputs.version }}"
-          echo "   Backend: running on port ${{ env.PROD_BACKEND_PORT }}"
-          echo "   Frontend: running on port ${{ env.PROD_FRONTEND_PORT }}"
+          echo "   Backend: running on host ${{ env.BACKEND_HOST }}"
+          echo "   Frontend: running on host ${{ env.FRONTEND_HOST }}"
           echo "   Deployed at: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           
           # Clean up old images (keep last 3 versions)
@@ -316,8 +321,8 @@ jobs:
         echo "## 🚀 Deployment Summary" >> $GITHUB_STEP_SUMMARY
         echo "- **Status**: ${{ job.status == 'success' && '✅ Success' || '❌ Failed' }}" >> $GITHUB_STEP_SUMMARY
         echo "- **Version Deployed**: \`${{ needs.mygpt-build.outputs.version }}\`" >> $GITHUB_STEP_SUMMARY
-        echo "- **Backend URL**: http://${{ env.PROD_HOST }}:${{ env.PROD_BACKEND_PORT }}" >> $GITHUB_STEP_SUMMARY
-        echo "- **Frontend URL**: http://${{ env.PROD_HOST }}:${{ env.PROD_FRONTEND_PORT }}" >> $GITHUB_STEP_SUMMARY
+        echo "- **Backend URL**: https://${{ env.BACKEND_HOST }}" >> $GITHUB_STEP_SUMMARY
+        echo "- **Frontend URL**: https://${{ env.FRONTEND_HOST }}" >> $GITHUB_STEP_SUMMARY
         echo "- **Deployment Time**: $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> $GITHUB_STEP_SUMMARY
         echo "" >> $GITHUB_STEP_SUMMARY
         echo "### Rollback Information" >> $GITHUB_STEP_SUMMARY
@@ -325,6 +330,6 @@ jobs:
         echo "\`\`\`bash" >> $GITHUB_STEP_SUMMARY
         echo "# Deploy latest stable version" >> $GITHUB_STEP_SUMMARY
         echo "docker stop my-gpt-backend my-gpt-frontend" >> $GITHUB_STEP_SUMMARY
-        echo "docker run -d --name my-gpt-backend -p ${{ env.PROD_BACKEND_PORT }}:8000 --restart unless-stopped ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-backend:latest" >> $GITHUB_STEP_SUMMARY
-        echo "docker run -d --name my-gpt-frontend -p ${{ env.PROD_FRONTEND_PORT }}:80 --restart unless-stopped ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-frontend:latest" >> $GITHUB_STEP_SUMMARY
+        echo "docker run -d --name my-gpt-backend --restart unless-stopped ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-backend:latest" >> $GITHUB_STEP_SUMMARY
+        echo "docker run -d --name my-gpt-frontend --restart unless-stopped ${{ env.DOCKER_REGISTRY }}/${{ env.DOCKER_USERNAME }}/my-gpt-frontend:latest" >> $GITHUB_STEP_SUMMARY
         echo "\`\`\`" >> $GITHUB_STEP_SUMMARY

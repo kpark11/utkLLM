@@ -296,5 +296,13 @@ if __name__ == '__main__':
         print("Error: WIT_AI_TOKEN not found in environment variables")
         print("Please check your .env file")
         exit(1)
-    
-    app.run(debug=True, host='0.0.0.0', port=8080)
+
+    # Use production-ready WSGI server if available
+    try:
+        import gunicorn  # noqa: F401
+        print("Running with Gunicorn is recommended for production.")
+    except ImportError:
+        print("Warning: Gunicorn not installed. For production, run with: gunicorn -w 4 -b 0.0.0.0:8080 app:app")
+
+    # Only use Flask's built-in server for development
+    app.run(debug=False, host='0.0.0.0', port=8080)
