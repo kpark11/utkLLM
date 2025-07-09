@@ -182,10 +182,21 @@ jobs:
         echo "🔗 Testing SSH connection to ${{ env.PROD_HOST }}"
         ssh-keyscan -H ${{ env.PROD_HOST }} >> ~/.ssh/known_hosts || true
   
-    - name: Create production environment file
+    - name: Create production secrets
       run: |
-        cp .env.prod .env
         echo "LOG_LEVEL=PRODUCTION" >> .env
+        if [ -n "${{ secrets.OPENAI_API_KEY }}" ]; then
+          echo "OPENAI_API_KEY=${{ secrets.OPENAI_API_KEY }}" >> .env
+        fi
+        if [ -n "${{ secrets.AZURE_SPEECH_KEY }}" ]; then
+          echo "AZURE_SPEECH_KEY=${{ secrets.AZURE_SPEECH_KEY }}" >> .env
+        fi
+        if [ -n "${{ secrets.AZURE_SPEECH_REGION }}" ]; then
+          echo "AZURE_SPEECH_REGION=${{ secrets.AZURE_SPEECH_REGION }}" >> .env
+        fi
+        if [ -n "${{ secrets.ELEVENLABS_API_KEY }}" ]; then
+          echo "ELEVENLABS_API_KEY=${{ secrets.ELEVENLABS_API_KEY }}" >> .env
+        fi
 
 
     - name: Deploy to production server
