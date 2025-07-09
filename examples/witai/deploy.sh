@@ -30,7 +30,7 @@ done
 set -e
 
 echo "🔨 Building Docker image..."
-docker build --pull --no-cache -t ilabutk/witai-app:$TAG -t ilabutk/witai-app:latest .
+docker build --pull --no-cache --platform linux/amd64 -t ilabutk/witai-app:${TAG} -t ilabutk/witai-app:latest .
 
 echo "🔑 Logging in to Docker Hub..."
 echo "$DOCKERHUB_PASS" | docker login -u "$DOCKERHUB_USER" --password-stdin
@@ -46,11 +46,6 @@ ssh -i "$PROD_KEY" "$PROD_USER@$PROD_HOST" bash -s <<'EOF'
 set -e
 IMAGE_NAME="ilabutk/witai-app"
 TAG="$TAG"
-DOCKERHUB_USER="$DOCKERHUB_USER"
-DOCKERHUB_PASS="$DOCKERHUB_PASS"
-
-echo "🔑 Logging in to Docker Hub on server..."
-echo "\"\$DOCKERHUB_PASS\"" | docker login -u "\$DOCKERHUB_USER" --password-stdin
 
 echo "📥 Pulling latest image..."
 docker pull "ilabutk/witai-app:\$TAG"
