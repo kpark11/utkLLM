@@ -26,7 +26,7 @@ app = FastAPI(
 )
 
 # Configure CORS
-cors_origins = os.getenv("CORS_ORIGINS", "http://localhost:3000,http://localhost:3001,http://localhost:3002,http://viridian.ise.utk.edu:3002").split(",")
+cors_origins = os.getenv("CORS_ORIGINS", "http://localhost:3000,http://localhost:3001,http://localhost:3002,http://viridian.ise.utk.edu:3002,https://m2.viridian.ise.utk.edu").split(",")
 
 app.add_middleware(
     CORSMiddleware,
