@@ -416,6 +416,19 @@ For production deployment:
       ilabutk/my-gpt-frontend:latest   
 ```
 
+## Local CI/CD Simulation with act
+
+To simulate the GitHub Actions workflow locally (for testing CI/CD and deployment):
+
+```bash
+cd /Users/xli/Documents/GitHub/HOWTO_AI_Dev_Tools
+act -j mygpt-deploy --env examples/my-gpt/.env.prod
+```
+
+- This will run the `mygpt-deploy` job using your production environment variables.
+- Make sure you have [act](https://github.com/nektos/act) installed and Docker running.
+- You may need to adjust secrets or mount SSH keys as required for deployment steps.
+
 ## Contributing
 
 1. Fork the repository
