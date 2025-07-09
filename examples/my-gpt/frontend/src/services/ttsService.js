@@ -9,7 +9,11 @@ export class TTSService {
     this.currentAudioUrl = null; // Track current audio blob URL for cleanup
     this.currentUtterance = null; // Track current browser TTS utterance
     this.isPaused = false; // Track pause state
-    this.stopTimeouts = []; // Track active stop timeouts to prevent conflicts
+    this.stopTimeouts = [];
+    this.backendUrl = process.env.REACT_APP_BACKEND_URL ||
+      (process.env.NODE_ENV === 'production'
+      ? 'https://m1.viridian.ise.utk.edu'
+      : 'http://localhost:8000');
     this.config = {
       browser: {
         rate: 0.85,
@@ -38,22 +42,18 @@ export class TTSService {
         }
       }
     };
-    
     this.isAvailable = {
       browser: 'speechSynthesis' in window,
       openai: false,
       azure: false,
       elevenlabs: false
     };
-    
     this.initializeBrowserTTS();
   }
 
   async checkProviderAvailability() {
-    const backendUrl = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8000';
-    
     try {
-      const response = await fetch(`${backendUrl}/tts/providers`);
+      const response = await fetch(`${this.backendUrl}/tts/providers`);
       if (response.ok) {
         const providers = await response.json();
         this.isAvailable = { ...this.isAvailable, ...providers };
@@ -187,10 +187,8 @@ export class TTSService {
 
   async speakWithOpenAI(text, options = {}) {
     try {
-      const backendUrl = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8000';
       const config = { ...this.config.openai, ...options };
-      
-      const response = await fetch(`${backendUrl}/tts/openai/generate`, {
+      const response = await fetch(`${this.backendUrl}/tts/openai/generate`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -202,11 +200,9 @@ export class TTSService {
           speed: config.speed
         })
       });
-
       if (!response.ok) {
         throw new Error(`OpenAI TTS failed: ${response.statusText}`);
       }
-
       const audioBlob = await response.blob();
       return this.playAudioBlob(audioBlob);
     } catch (error) {
@@ -218,10 +214,8 @@ export class TTSService {
 
   async speakWithElevenLabs(text, options = {}) {
     try {
-      const backendUrl = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8000';
       const config = { ...this.config.elevenlabs, ...options };
-      
-      const response = await fetch(`${backendUrl}/tts/elevenlabs/generate`, {
+      const response = await fetch(`${this.backendUrl}/tts/elevenlabs/generate`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -233,11 +227,9 @@ export class TTSService {
           voice_settings: config.voice_settings
         })
       });
-
       if (!response.ok) {
         throw new Error(`ElevenLabs TTS failed: ${response.statusText}`);
       }
-
       const audioBlob = await response.blob();
       return this.playAudioBlob(audioBlob);
     } catch (error) {
@@ -249,10 +241,8 @@ export class TTSService {
 
   async speakWithAzure(text, options = {}) {
     try {
-      const backendUrl = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8000';
       const config = { ...this.config.azure, ...options };
-      
-      const response = await fetch(`${backendUrl}/tts/azure/generate`, {
+      const response = await fetch(`${this.backendUrl}/tts/azure/generate`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -264,11 +254,9 @@ export class TTSService {
           pitch: config.pitch
         })
       });
-
       if (!response.ok) {
         throw new Error(`Azure TTS failed: ${response.statusText}`);
       }
-
       const audioBlob = await response.blob();
       return this.playAudioBlob(audioBlob);
     } catch (error) {

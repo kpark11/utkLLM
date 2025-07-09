@@ -9,6 +9,9 @@ COPY package*.json ./
 # Install dependencies
 RUN npm install
 
+# production environment variables
+ENV REACT_APP_BACKEND_URL=https://m1.viridian.ise.utk.edu
+
 # Copy source code
 COPY . .
 

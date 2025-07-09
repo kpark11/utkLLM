@@ -5,7 +5,11 @@ import { v4 as uuidv4 } from 'uuid';
 import ttsService from './services/ttsService';
 import './App.css';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || 'http://localhost:8000';
+const BACKEND_URL =
+  process.env.REACT_APP_BACKEND_URL ||
+  (process.env.NODE_ENV === 'production'
+    ? 'https://m1.viridian.ise.utk.edu'
+    : 'http://localhost:8000');
 
 function App() {
   const [messages, setMessages] = useState([]);
