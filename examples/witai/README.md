@@ -282,6 +282,22 @@ open htmlcov/index.html
 
 For detailed testing information, see [TESTING.md](TESTING.md).
 
+## Production Deployment
+
+For production, use Gunicorn (or another WSGI server) instead of Flask's built-in server:
+
+```bash
+# Quick production start (Linux/macOS):
+./run.sh prod
+
+# Or manually:
+gunicorn -w 4 -b 0.0.0.0:8080 app:app
+```
+
+- Gunicorn is installed via `requirements.txt`.
+- The `run.sh` script will use Gunicorn if you pass `prod` as an argument.
+- Do not use Flask's built-in server in production.
+
 ## Contributing
 
 1. Fork the repository

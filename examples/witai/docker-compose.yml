@@ -1,0 +1,15 @@
+# version: '3.8'
+services:
+  witai-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: witai-app
+    env_file:
+      - .env
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    # Uncomment if you want to mount local code for live reload (dev only)
+    # volumes:
+    #   - .:/app
