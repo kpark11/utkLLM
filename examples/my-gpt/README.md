@@ -2,6 +2,10 @@
 
 A full-stack AI chatbot application with a modern ChatGPT-like interface, powered by Ollama. Features persistent conversation memory, voice input/output, streaming responses, and a beautiful futuristic UI. Built with FastAPI backend and React frontend, containerized with Docker Compose.
 
+![1752203747181](image/README/1752203747181.png)
+
+![1752203762571](image/README/1752203762571.png)
+
 ## Features
 
 ### 🤖 **Core AI Features**

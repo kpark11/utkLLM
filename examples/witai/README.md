@@ -1,10 +1,13 @@
 # Wit.ai Text-to-Speech App
 
-[![Tests](https://github.com/your-username/witai-tts/workflows/Tests/badge.svg)](https://github.com/your-username/witai-tts/actions)
+[![Tests](https://github.com/ilabutk/witai-tts/workflows/Tests/badge.svg)](https://github.com/your-username/witai-tts/actions)
 [![Coverage](https://img.shields.io/badge/coverage-84%25-green.svg)](./htmlcov/index.html)
 [![Python](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://python.org)
 
 A modern web application that converts text to natural-sounding speech using the Wit.ai API with dynamic voice discovery and comprehensive error handling.
+
+
+![1752203676673](image/README/1752203676673.png)
 
 ## Table of Contents
 
